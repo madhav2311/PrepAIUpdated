@@ -14,7 +14,7 @@ import {
   X,
   Hand,
 } from 'lucide-react';
-import { SpeechRecognizer } from '@/lib/asr';
+import { SpeechRecognizer, mergeSpokenText } from '@/lib/asr';
 
 export interface CallTranscriptItem {
   id?: string | number;
@@ -88,6 +88,7 @@ export default function LiveCallStage({
   const recRef = useRef<SpeechRecognizer | null>(null);
   const bufferRef = useRef('');
   const interimRef = useRef('');
+  const lastSentRef = useRef<{ text: string; at: number }>({ text: '', at: 0 });
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onSendRef = useRef(onSendSpeech);
   const busyRef = useRef(thinking || speaking || ending);
@@ -119,10 +120,15 @@ export default function LiveCallStage({
     setAutoSendArmed(false);
   };
 
+  const normalize = (s: string) =>
+    s.toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
+
   const flushAndSend = () => {
     clearSilenceTimer();
-    const combined = `${bufferRef.current} ${interimRef.current}`.trim();
+    const combined = mergeSpokenText(bufferRef.current, interimRef.current).trim();
     if (!combined || busyRef.current) return;
+    const norm = normalize(combined);
+    lastSentRef.current = { text: norm, at: Date.now() };
     bufferRef.current = '';
     interimRef.current = '';
     setBuffer('');
@@ -134,12 +140,19 @@ export default function LiveCallStage({
   const scheduleAutoSend = () => {
     clearSilenceTimer();
     if (busyRef.current || micMutedRef.current) return;
-    const combined = `${bufferRef.current} ${interimRef.current}`.trim();
+    const combined = mergeSpokenText(bufferRef.current, interimRef.current).trim();
     if (!combined) return;
     setAutoSendArmed(true);
     silenceTimerRef.current = setTimeout(() => {
       flushAndSend();
     }, autoSendDelayMs);
+  };
+
+  const isRecentEcho = (text: string) => {
+    const norm = normalize(text);
+    if (!norm) return true;
+    const { text: last, at } = lastSentRef.current;
+    return !!last && Date.now() - at < 2000 && (norm === last || last.endsWith(norm));
   };
 
   // Start hands-free continuous recognizer on mount
@@ -154,16 +167,16 @@ export default function LiveCallStage({
     const rec = new SpeechRecognizer({
       onFinal: (chunk) => {
         if (busyRef.current || micMutedRef.current) return;
+        if (isRecentEcho(chunk)) return;
         interimRef.current = '';
         setInterim('');
-        bufferRef.current = bufferRef.current
-          ? `${bufferRef.current} ${chunk}`
-          : chunk;
+        bufferRef.current = mergeSpokenText(bufferRef.current, chunk);
         setBuffer(bufferRef.current);
         scheduleAutoSend();
       },
       onInterim: (partial) => {
         if (busyRef.current || micMutedRef.current) return;
+        if (partial && isRecentEcho(partial)) return;
         interimRef.current = partial;
         setInterim(partial);
         if (partial) {
@@ -235,7 +248,7 @@ export default function LiveCallStage({
     seconds % 60,
   ).padStart(2, '0')}`;
 
-  const spokenPreview = `${buffer}${interim ? (buffer ? ' ' : '') + interim : ''}`.trim();
+  const spokenPreview = mergeSpokenText(buffer, interim).trim();
 
   const orbClasses =
     orbAccent === 'fuchsia'

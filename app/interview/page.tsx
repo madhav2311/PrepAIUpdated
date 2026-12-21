@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Sparkles, Mic, MicOff, Send, Volume2, VolumeX, SkipForward, FileText, Briefcase, UserRound, GraduationCap, Gauge, Signal, ClipboardCheck, CheckCircle2, TrendingUp, Target, HeartHandshake, History, Phone, MessageSquare, Loader2 } from 'lucide-react';
 import { speak, stopSpeaking, loadVoices, preloadKokoro, kokoroReady, unlockSpeech } from '@/lib/speech';
-import { SpeechRecognizer } from '@/lib/asr';
+import { SpeechRecognizer, mergeSpokenText } from '@/lib/asr';
 import LiveCallStage from '@/components/LiveCallStage';
 import { computeMetricsFromUserText } from '@/lib/metrics';
 
@@ -96,7 +96,7 @@ export default function InterviewRoomPage() {
       recognizerRef.current = new SpeechRecognizer({
         onFinal: (chunk) => {
           setInterim('');
-          setInput((prev: string) => (prev ? `${prev} ${chunk}` : chunk));
+          setInput((prev: string) => mergeSpokenText(prev, chunk));
         },
         onInterim: (partial) => setInterim(partial),
         onStateChange: (listening) => setIsRecording(listening),
