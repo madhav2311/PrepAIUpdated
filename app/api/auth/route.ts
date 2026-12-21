@@ -115,7 +115,9 @@ export async function POST(req: NextRequest) {
     await dbConnect();
 
     if (action === "signup") {
-      const existing = await User.findOne({ email });
+      const existing = await User.findOne({
+        email: { $regex: `^${email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" },
+      });
       if (existing) {
         return NextResponse.json(
           { error: "An account with this email already exists" },
@@ -130,7 +132,11 @@ export async function POST(req: NextRequest) {
         xp: 0,
         streak: 0,
       });
-      await ensureUsername(user);
+      try {
+        await ensureUsername(user);
+      } catch (uErr) {
+        console.warn("ensureUsername skipped on signup:", (uErr as any)?.message);
+      }
       return issueSession(user, req, 201);
     }
 
@@ -148,8 +154,30 @@ export async function POST(req: NextRequest) {
     return issueSession(user, req, 200);
   } catch (error: any) {
     console.error("Error in /api/auth:", error);
+    const msg = String(error?.message || "");
+    if (error?.code === 11000) {
+      return NextResponse.json(
+        { error: "An account with this email already exists" },
+        { status: 409 },
+      );
+    }
+    if (msg.includes("MONGODB_URI")) {
+      return NextResponse.json({ error: msg }, { status: 500 });
+    }
+    if (/auth failed|bad auth/i.test(msg)) {
+      return NextResponse.json(
+        { error: "MongoDB authentication failed — double-check username/password (encode @ as %40) in MONGODB_URI." },
+        { status: 500 },
+      );
+    }
+    if (/timed out|ServerSelectionError|ECONNREFUSED|ENOTFOUND|Could not connect to any servers/i.test(msg)) {
+      return NextResponse.json(
+        { error: "Could not reach MongoDB Atlas — allow 0.0.0.0/0 in Atlas Network Access and check MONGODB_URI." },
+        { status: 500 },
+      );
+    }
     return NextResponse.json(
-      { error: "Internal Server Error" },
+      { error: "Internal Server Error — check Vercel function logs for details." },
       { status: 500 },
     );
   }

@@ -9,26 +9,31 @@ declare global {
   var mongoose: CachedMongoose | undefined;
 }
 
-let cached: CachedMongoose = global.mongoose || { conn: null, promise: null };
+const cached: CachedMongoose = global.mongoose || { conn: null, promise: null };
 
 if (!global.mongoose) {
   global.mongoose = cached;
 }
 
 async function dbConnect() {
-  const uri = process.env.MONGODB_URI;
+  const uri = (process.env.MONGODB_URI || '').trim();
   if (!uri) {
-    throw new Error('Please define the MONGODB_URI environment variable.');
+    throw new Error('MONGODB_URI is missing in environment variables.');
+  }
+  if (uri.includes('<') || uri.includes('>')) {
+    throw new Error('MONGODB_URI still contains < > brackets — remove them and URL-encode @ as %40 in the password.');
   }
 
-  if (cached.conn) {
+  if (cached.conn && mongoose.connection.readyState === 1) {
     return cached.conn;
   }
 
-  if (!cached.promise) {
-    const opts = {
+  if (!cached.promise || mongoose.connection.readyState === 0) {
+    const opts: mongoose.ConnectOptions = {
       bufferCommands: false,
-    } as mongoose.ConnectOptions;
+      serverSelectionTimeoutMS: 8000,
+      connectTimeoutMS: 8000,
+    };
 
     cached.promise = mongoose.connect(uri, opts).then((mongooseInstance) => {
       return mongooseInstance;

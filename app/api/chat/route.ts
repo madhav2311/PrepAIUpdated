@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import dbConnect from "@/lib/mongodb";
 import { getSessionUser } from "@/lib/session";
 import { streamGeminiText } from "@/lib/gemini";
 
@@ -30,14 +31,36 @@ interface IncomingMessage {
   text: string;
 }
 
-/** Safe deployment health check (never reveals secret values). */
-export async function GET() {
-  return NextResponse.json({
+/** Safe deployment health check (never reveals secret values). Add ?db=1 to test Atlas connectivity. */
+export async function GET(req: NextRequest) {
+  const url = new URL(req.url);
+  const mongoUri = (process.env.MONGODB_URI || "").trim();
+  const status: Record<string, unknown> = {
     ok: true,
     geminiKeyConfigured: Boolean((process.env.GEMINI_API_KEY || "").trim()),
-    mongodbConfigured: Boolean((process.env.MONGODB_URI || "").trim()),
+    mongodbConfigured: Boolean(mongoUri),
+    mongodbHasBrackets: mongoUri.includes("<") || mongoUri.includes(">"),
     authSecretConfigured: Boolean((process.env.AUTH_SECRET || "").trim()),
-  });
+  };
+  if (url.searchParams.get("db") === "1") {
+    try {
+      await dbConnect();
+      status.dbConnected = true;
+    } catch (err: any) {
+      const msg = String(err?.message || "");
+      status.dbConnected = false;
+      status.dbError = /auth failed|bad auth/i.test(msg)
+        ? "auth_failed (check password encoding: @ -> %40)"
+        : /timed out|ServerSelectionError|Could not connect/i.test(msg)
+          ? "network_blocked_or_timeout (add 0.0.0.0/0 in Atlas Network Access)"
+          : /brackets/i.test(msg)
+            ? "remove_angle_brackets"
+            : /missing/i.test(msg)
+              ? "missing_MONGODB_URI"
+              : "connection_error";
+    }
+  }
+  return NextResponse.json(status);
 }
 
 export async function POST(req: NextRequest) {
