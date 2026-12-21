@@ -12,8 +12,10 @@ import { getSessionUser } from "@/lib/session";
 
 export async function POST(req: NextRequest) {
   try {
-    // Allow both signed-in users and guests to use server-side TTS fallback
-    await getSessionUser(req).catch(() => null);
+    const me = await getSessionUser(req);
+    if (!me) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
     const { text } = await req.json();
     if (!text?.trim())

@@ -92,8 +92,11 @@ function fallback(
 
 export async function POST(req: NextRequest) {
   try {
-    const me = await getSessionUser(req).catch(() => null);
-    const userName = me?.name || "Guest";
+    const me = await getSessionUser(req);
+    if (!me) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const userName = me.name || "Candidate";
 
     const {
       action,

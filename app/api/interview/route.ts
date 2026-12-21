@@ -32,7 +32,10 @@ const FALLBACK_QUESTIONS: Record<string, string[]> = {
 export async function POST(req: NextRequest) {
   try {
     const session = getSessionFromRequest(req);
-    const userName = session?.name || "Candidate";
+    if (!session?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const userName = session.name || "Candidate";
 
     const {
       resumeContext,
