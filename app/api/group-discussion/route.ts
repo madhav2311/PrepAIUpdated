@@ -1,0 +1,257 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/session";
+import { generateGeminiJson, FAST_MODELS } from "@/lib/gemini";
+
+const PERSONAS: Record<string, { gender: string; brief: string }> = {
+  Sara: {
+    gender: "female",
+    brief:
+      "Sara (female) — witty Devil's Advocate. Skeptical, curious, spots hidden assumptions and pokes holes politely with real-world examples.",
+  },
+  Nikhil: {
+    gender: "male",
+    brief:
+      "Nikhil (male) — relaxed Data Analyst. Brings numbers, feasibility checks, benchmarks, and edge cases naturally without sounding like a spreadsheet.",
+  },
+  Ananya: {
+    gender: "female",
+    brief:
+      "Ananya (female) — warm Consensus Builder. Connects dots between speakers, keeps the human/UX side visible, and moves the room forward.",
+  },
+  Rohan: {
+    gender: "male",
+    brief:
+      "Rohan (male) — sharp Pragmatist. Cares about execution, timelines, cost, and what actually ships in reality.",
+  },
+  Meera: {
+    gender: "female",
+    brief:
+      "Meera (female) — thoughtful Storyteller & Customer Advocate. Grounds abstract claims in real human impact and ethics.",
+  },
+};
+
+const PERSONA_ORDER = ["Sara", "Nikhil", "Ananya", "Rohan", "Meera"];
+const MIN_PARTICIPANTS = 2;
+const MAX_PARTICIPANTS = 6;
+const STRENGTH_CYCLE: string[] = ["moderate", "strong", "weak"];
+
+interface Turn {
+  speaker: string;
+  statement: string;
+  argumentStrength?: string;
+}
+
+interface OrchestratorResponse {
+  activeSpeaker: string;
+  speakerGender: string;
+  argumentStrength: string;
+  statement: string;
+  userTurnAllowed: boolean;
+  coachingTip: string;
+}
+
+function fallback(
+  history: Turn[],
+  nextSpeaker: string,
+  interrupt: boolean,
+): OrchestratorResponse {
+  const idx = STRENGTH_CYCLE.indexOf(
+    (history[history.length - 1] as any)?.argumentStrength ?? "moderate",
+  );
+  const strength = interrupt
+    ? "strong"
+    : STRENGTH_CYCLE[(idx + 1) % STRENGTH_CYCLE.length];
+
+  const naturalFallback: Record<string, string> = {
+    Moderator:
+      "Alright everyone, great topic on the table — let's jump right in! Who wants to kick us off?",
+    Sara: "Hold on, I'm not completely sold yet — that sounds neat in theory, but what happens the moment real users push against it?",
+    Nikhil:
+      "Interesting take. I'd love to see what metric actually proves that works before we bet the farm on it.",
+    Ananya:
+      "I think you're both circling the same truth from different angles — maybe we can blend the bold idea with a safer rollout.",
+    Rohan:
+      "Makes sense on paper, though my first question is always: how fast can we actually ship a v1 of this?",
+    Meera:
+      "I keep thinking about the person on the receiving end of this decision — how does it feel for them day to day?",
+  };
+
+  return {
+    activeSpeaker: nextSpeaker,
+    speakerGender:
+      nextSpeaker === "Moderator"
+        ? "neutral"
+        : (PERSONAS[nextSpeaker]?.gender ?? "neutral"),
+    argumentStrength: nextSpeaker === "Moderator" ? "intro" : strength,
+    statement: naturalFallback[nextSpeaker] ?? "Jump in whenever you're ready!",
+    userTurnAllowed: true,
+    coachingTip: "Jump in on a specific phrase the last speaker used — it shows active listening.",
+  };
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const me = await getSessionUser(req);
+    if (!me) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const {
+      action,
+      jdContext,
+      resumeContext,
+      topic,
+      history,
+      interrupted,
+      forceNextSpeaker,
+      participantCount: rawCount,
+    } = await req.json();
+
+    const safeHistory: Turn[] = Array.isArray(history) ? history : [];
+
+    // ---- End-of-call AI evaluation report ----
+    if (action === "report") {
+      const transcript = safeHistory
+        .map((t) => `${t.speaker}: ${t.statement}`)
+        .join("\n");
+
+      const reportPrompt = `You are a supportive, sharp communication coach evaluating a live Group Discussion session.
+Topic: ${topic || "Group Discussion"}
+Candidate: ${me.name}
+
+TRANSCRIPT:
+${transcript || "(No transcript recorded)"}
+
+Score the candidate honestly and encouragingly based on participation, clarity, structure, listening, and argument strength. Speak directly to them ("you"). Return JSON only (no markdown fences):
+{
+  "overallScore": 0-100,
+  "technicalScore": 0-100,
+  "communicationScore": 0-100,
+  "confidenceScore": 0-100,
+  "summary": "2-3 natural sentences summarizing how they performed in the group discussion",
+  "strengths": "2 specific things they did well",
+  "improvements": "2-3 practical tips for their next GD"
+}`;
+
+      const { data: aiReport } = await generateGeminiJson<any>(reportPrompt, {
+        models: FAST_MODELS,
+        maxOutputTokens: 700,
+        temperature: 0.7,
+        timeoutMs: 12000,
+      });
+
+      const report =
+        aiReport && typeof aiReport.overallScore === "number"
+          ? aiReport
+          : {
+              overallScore: 68,
+              technicalScore: 66,
+              communicationScore: 70,
+              confidenceScore: 68,
+              summary:
+                "Solid group discussion session! I couldn't pull the full AI scorecard just now, so these are baseline scores.",
+              strengths: "You stepped in and practiced live group discussion flow.",
+              improvements:
+                "Anchor each point with one concrete example and reference the previous speaker by name.",
+            };
+
+      return NextResponse.json({ success: true, report });
+    }
+
+    const participantCount = Math.min(
+      MAX_PARTICIPANTS,
+      Math.max(MIN_PARTICIPANTS, Number(rawCount) || 4),
+    );
+    const panelists = PERSONA_ORDER.slice(0, participantCount - 1);
+
+    // Compute natural next speaker in rotation so the user always gets frequent turns
+    const lastSpeaker =
+      safeHistory.length > 0 ? safeHistory[safeHistory.length - 1].speaker : "";
+    const lastNormalized = lastSpeaker === "You" ? "User" : lastSpeaker;
+
+    let suggestedNext: string;
+    if (safeHistory.length === 0) {
+      suggestedNext = "Moderator";
+    } else if (interrupted) {
+      suggestedNext = panelists.includes(lastNormalized) ? lastNormalized : panelists[0];
+    } else if (forceNextSpeaker) {
+      const idx = panelists.indexOf(lastNormalized);
+      suggestedNext = panelists[(idx + 1) % panelists.length];
+    } else {
+      const order = [...panelists];
+      const idx = order.indexOf(lastNormalized);
+      suggestedNext = lastNormalized === "User" ? order[0] : order[(idx + 1) % order.length];
+    }
+
+    const historyText = safeHistory
+      .slice(-10)
+      .map(
+        (t) =>
+          `${t.speaker} [${t.argumentStrength ?? "n/a"}]: ${t.statement}`,
+      )
+      .join("\n");
+
+    const prompt = `You are directing a lively, natural, human-feeling group discussion in PrepAI (like smart friends/peers debating live, powered by Gemini — NEVER stiff, scripted, or robotic!).
+
+Participants (${participantCount} total):
+- Human User: ${me.name}
+- AI Panelists:
+${panelists.map((name) => `- ${PERSONAS[name].brief}`).join("\n")}
+
+Context:
+- Topic: ${topic}
+- Candidate Role/JD: ${jdContext || "Software Engineer"}
+- Candidate Background: ${resumeContext || "General tech background"}
+
+Recent conversation:
+${historyText || "(Fresh start — Moderator opens warmly in 2 sentences and invites the group & candidate to jump in.)"}
+
+Special instruction:
+${
+  interrupted
+    ? `The user just raised their hand to speak! Respond as ${suggestedNext} yielding the floor gracefully and naturally in 1 short sentence (e.g. "Oh go ahead, I'd love to hear your take!"). Set "userTurnAllowed": true.`
+    : `Respond ONLY as "${suggestedNext}". Speak like a real human talking aloud: 2-3 punchy conversational sentences, contractions, directly reacting to what was JUST said by name. Vary argument strength (sometimes a flawed/weak take the user can poke holes in, sometimes a sharp/strong take). Set "userTurnAllowed": true so the user can always respond or jump in right after.`
+}
+
+Output strictly JSON (no markdown fences):
+{
+  "activeSpeaker": "${suggestedNext}",
+  "speakerGender": "${suggestedNext === "Moderator" ? "neutral" : PERSONAS[suggestedNext]?.gender ?? "neutral"}",
+  "argumentStrength": "weak | moderate | strong | intro",
+  "statement": "natural spoken dialogue with zero markdown",
+  "userTurnAllowed": true,
+  "coachingTip": "one short, genuinely useful real-time whisper for the candidate"
+}`;
+
+    const { data } = await generateGeminiJson<OrchestratorResponse>(prompt, {
+      models: FAST_MODELS,
+      maxOutputTokens: 500,
+      temperature: 0.92,
+      timeoutMs: 10000,
+    });
+
+    if (data?.activeSpeaker && data?.statement) {
+      return NextResponse.json({
+        success: true,
+        ...data,
+        speakerGender:
+          data.speakerGender ||
+          (data.activeSpeaker === "Moderator"
+            ? "neutral"
+            : PERSONAS[data.activeSpeaker]?.gender ?? "neutral"),
+        userTurnAllowed: true,
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      ...fallback(safeHistory, suggestedNext, Boolean(interrupted)),
+    });
+  } catch (error: any) {
+    console.error("Error in /api/group-discussion:", error);
+    return NextResponse.json(
+      { error: "Internal Server Error", details: error.message },
+      { status: 500 },
+    );
+  }
+}

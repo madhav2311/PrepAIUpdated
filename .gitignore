@@ -1,0 +1,25 @@
+# Dependencies
+node_modules
+.pnp
+.pnp.js
+
+# Next.js build output
+.next
+out
+
+# Environment variables (NEVER commit secrets)
+.env
+.env.local
+.env*.local
+
+# TypeScript / generated files
+*.tsbuildinfo
+next-env.d.ts
+
+# Large optional local TTS model files (exceeds GitHub 100 MB limit)
+public/kokoro/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
