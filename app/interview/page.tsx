@@ -9,12 +9,46 @@ import LiveCallStage from '@/components/LiveCallStage';
 import { computeMetricsFromUserText } from '@/lib/metrics';
 
 const ROLE_PRESETS: { label: string; jd: string }[] = [
-  { label: 'Frontend Engineer', jd: 'Frontend Engineer — React, Next.js, TypeScript, performance optimization, accessibility, component architecture.' },
-  { label: 'Backend Engineer', jd: 'Backend Engineer — Node.js/Python, REST & GraphQL APIs, databases (SQL/NoSQL), system design, scalability, caching.' },
-  { label: 'Full-Stack Engineer', jd: 'Full-Stack Engineer — end-to-end product delivery, React + Node.js, databases, auth, deployment, CI/CD.' },
-  { label: 'Data Scientist', jd: 'Data Scientist — Python, pandas, ML model building, statistics, experimentation, communicating insights.' },
-  { label: 'DevOps / SRE', jd: 'DevOps / SRE — Linux, Docker, Kubernetes, CI/CD pipelines, monitoring, incident response, infrastructure as code.' },
-  { label: 'Product Manager (Tech)', jd: 'Technical Product Manager — product strategy, roadmaps, prioritization, working with engineers, metrics-driven decisions.' },
+  {
+    label: 'General / Any Background',
+    jd: 'General / Open Interview — adapt completely to the candidate’s actual background (tech OR non-tech: fresher, business, arts, commerce, science, HR, marketing, finance, etc.). Do NOT assume React, Next.js, or coding unless they bring it up.',
+  },
+  {
+    label: 'Business / HR / Mgmt',
+    jd: 'Business, HR, or Management — communication, teamwork, leadership, problem solving, stakeholder management, conflict resolution, and real-life scenarios.',
+  },
+  {
+    label: 'Marketing / Sales',
+    jd: 'Marketing & Sales — customer understanding, communication, persuasion, campaigns, targets, brand positioning, and handling objections.',
+  },
+  {
+    label: 'Finance / Accounting',
+    jd: 'Finance & Accounting — financial fundamentals, budgeting, analysis, accuracy, business judgment, Excel/reporting, and ethics.',
+  },
+  {
+    label: 'Operations / Support',
+    jd: 'Operations & Customer Support — prioritization, handling pressure, process improvement, customer empathy, communication, and execution.',
+  },
+  {
+    label: 'Frontend Engineer',
+    jd: 'Frontend Engineer — React, Next.js, TypeScript, performance optimization, accessibility, component architecture.',
+  },
+  {
+    label: 'Backend Engineer',
+    jd: 'Backend Engineer — Node.js/Python, REST & GraphQL APIs, databases (SQL/NoSQL), system design, scalability, caching.',
+  },
+  {
+    label: 'Full-Stack Engineer',
+    jd: 'Full-Stack Engineer — end-to-end product delivery, React + Node.js, databases, auth, deployment, CI/CD.',
+  },
+  {
+    label: 'Data Scientist',
+    jd: 'Data Scientist — Python, pandas, ML model building, statistics, experimentation, communicating insights.',
+  },
+  {
+    label: 'Product Manager',
+    jd: 'Product Manager — product strategy, roadmaps, prioritization, working with cross-functional teams, metrics-driven decisions.',
+  },
 ];
 
 export default function InterviewRoomPage() {
@@ -243,7 +277,7 @@ export default function InterviewRoomPage() {
       let roleJd = preset?.jd || selectedRole;
       if (jd.trim()) roleJd += `\n\nPasted job description: ${jd.trim()}`;
       if (skills.trim()) roleJd += `\n\nKey skills to focus interview questions on: ${skills.trim()}`;
-      return { resume: resume || 'Standard developer background', jd: roleJd };
+      return { resume: resume || 'Not provided yet — ask the candidate naturally about their background (never assume coding or any specific stack).', jd: roleJd };
     }
     const manualJd = skills.trim() ? `${jd.trim()}\n\nKey skills to focus interview questions on: ${skills.trim()}` : jd;
     return { resume, jd: manualJd };
@@ -609,7 +643,7 @@ export default function InterviewRoomPage() {
                   type="text"
                   value={skills}
                   onChange={(e) => setSkills(e.target.value)}
-                  placeholder="e.g. React hooks, system design, SQL, behavioral"
+                  placeholder="e.g. communication, leadership, Excel, marketing, Python, React..."
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 focus:outline-none focus:border-orange-500"
                 />
                 <textarea
@@ -632,7 +666,7 @@ export default function InterviewRoomPage() {
                     type="text"
                     value={skills}
                     onChange={(e) => setSkills(e.target.value)}
-                    placeholder="e.g. React hooks, system design, SQL, behavioral"
+                    placeholder="e.g. communication, leadership, Excel, marketing, Python, React..."
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 focus:outline-none focus:border-orange-500"
                   />
                 </div>
@@ -669,7 +703,7 @@ export default function InterviewRoomPage() {
                     type="text"
                     value={skills}
                     onChange={(e) => setSkills(e.target.value)}
-                    placeholder="e.g. React hooks, system design, SQL, behavioral"
+                    placeholder="e.g. communication, leadership, Excel, marketing, Python, React..."
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 focus:outline-none focus:border-orange-500"
                   />
                 </div>
@@ -759,7 +793,7 @@ export default function InterviewRoomPage() {
           </div>
           <div className="grid grid-cols-4 gap-2 mb-5">
             {scoreRow('Overall', report.overallScore ?? 0, <Target className="w-3.5 h-3.5" />)}
-            {scoreRow('Technical', report.technicalScore ?? 0, <Signal className="w-3.5 h-3.5" />)}
+            {scoreRow('Role / Depth', report.technicalScore ?? 0, <Signal className="w-3.5 h-3.5" />)}
             {scoreRow('Comms', report.communicationScore ?? 0, <Volume2 className="w-3.5 h-3.5" />)}
             {scoreRow('Confidence', report.confidenceScore ?? 0, <TrendingUp className="w-3.5 h-3.5" />)}
           </div>

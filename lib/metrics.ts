@@ -27,8 +27,8 @@ export interface ComputedMetrics {
 const FILLER_WORDS = /\b(um+|uh+|er+|ah+|hmm+|basically|literally|actually|like|you know|sort of|kind of)\b/gi;
 const STRUCTURE_WORDS =
   /\b(first|second|third|because|therefore|however|although|example|specifically|result|impact|trade-?off|measure|metric|decided|learned|solved|improved|built|designed|implemented|scaled)\b/gi;
-const TECH_WORDS =
-  /\b(api|database|sql|nosql|mongo|postgres|redis|cache|caching|scale|scaling|latency|throughput|react|next|node|python|java|typescript|javascript|docker|kubernetes|cloud|aws|gcp|azure|auth|jwt|oauth|security|test|testing|ci\/cd|git|async|queue|webhook|microservice|monolith|architecture|index|query|algorithm|complexity|big\s?o|http|rest|graphql|webrtc|websocket|state|hook|component|deploy|production|debug|bug|error|performance|optimize|memory|cpu|thread|network|ssl|tls|cors|model|ml|ai|data|pipeline|feature|metric)\b/gi;
+const DOMAIN_DEPTH_WORDS =
+  /\b(api|database|sql|nosql|mongo|postgres|redis|cache|caching|scale|scaling|latency|throughput|react|next|node|python|java|typescript|javascript|docker|kubernetes|cloud|aws|gcp|azure|auth|jwt|oauth|security|test|testing|ci\/cd|git|async|queue|webhook|microservice|monolith|architecture|index|query|algorithm|complexity|http|rest|graphql|webrtc|websocket|state|hook|component|deploy|production|debug|bug|error|performance|optimize|memory|cpu|thread|network|model|ml|ai|data|pipeline|strategy|budget|revenue|profit|margin|roi|kpi|campaign|brand|market|customer|client|stakeholder|sales|conversion|funnel|growth|pricing|negotiation|leadership|team|hiring|onboarding|culture|conflict|operations|process|efficiency|deadline|priority|project|roadmap|analysis|research|report|presentation|excel|finance|accounting|audit|compliance|policy|ethics|healthcare|teaching|education|support|retention|satisfaction)\b/gi;
 
 /**
  * Computes genuine, varied metrics directly from what the user actually said.
@@ -71,7 +71,7 @@ export function computeMetricsFromUserText(
   const fillerCount = (fullText.match(FILLER_WORDS) || []).length;
   const fillerRate = wordCount > 0 ? fillerCount / wordCount : 0;
   const structureHits = (fullText.match(STRUCTURE_WORDS) || []).length;
-  const techHits = (fullText.match(TECH_WORDS) || []).length;
+  const techHits = (fullText.match(DOMAIN_DEPTH_WORDS) || []).length;
   const numberHits = (fullText.match(/\b\d+(\.\d+)?%?\b/g) || []).length;
   const sentenceCount = Math.max(1, (fullText.match(/[.!?]+/g) || []).length);
 
@@ -120,14 +120,14 @@ export function computeMetricsFromUserText(
   const strengthsList: string[] = [];
   if (avgWordsPerTurn >= 18) strengthsList.push("You gave thoughtful, fleshed-out answers instead of one-liners.");
   else if (turnCount >= 3) strengthsList.push("You kept the conversation flowing naturally across multiple turns.");
-  if (techHits >= 3) strengthsList.push("Nice job weaving in concrete technical concepts.");
+  if (techHits >= 3) strengthsList.push("Nice job weaving in concrete, role-relevant specifics.");
   if (numberHits >= 1) strengthsList.push("Great habit backing points with specific numbers/metrics.");
   if (fillerRate < 0.03 && wordCount >= 15) strengthsList.push("Your phrasing stayed crisp with very few filler words.");
   if (strengthsList.length === 0) strengthsList.push("You showed up and jumped right into the conversation comfortably.");
 
   const improvementsList: string[] = [];
   if (avgWordsPerTurn < 12) improvementsList.push("Try expanding each reply with one quick example or 'why' behind your take.");
-  if (techHits < 2 && mode === "interview") improvementsList.push("Drop in a specific tool, trade-off, or architecture detail when practicing technical answers.");
+  if (techHits < 2 && mode === "interview") improvementsList.push("Drop in a specific example, skill, or decision from your own experience to add depth.");
   if (numberHits === 0 && wordCount >= 25) improvementsList.push("Adding even one real metric (speed, users, % gain) makes answers hit way harder.");
   if (fillerRate >= 0.05) improvementsList.push("Pause for half a second instead of using fillers like 'um' or 'like' — it sounds super confident.");
   if (improvementsList.length === 0) improvementsList.push("Keep pushing with trickier follow-up scenarios to build even more sharpness.");

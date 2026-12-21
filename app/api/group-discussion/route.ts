@@ -146,23 +146,23 @@ Score the candidate honestly and encouragingly based on participation, clarity, 
 
       const report = aiReport
         ? {
-            overallScore: pickScore(aiReport, ["overallScore", "overall_score"], computed.overallScore),
-            technicalScore: pickScore(aiReport, ["technicalScore", "technical_score"], computed.technicalScore),
-            communicationScore: pickScore(aiReport, ["communicationScore", "communication_score"], computed.communicationScore),
-            confidenceScore: pickScore(aiReport, ["confidenceScore", "confidence_score"], computed.confidenceScore),
-            summary: aiReport.summary || computed.summary,
-            strengths: aiReport.strengths || computed.strengths,
-            improvements: aiReport.improvements || computed.improvements,
-          }
+          overallScore: pickScore(aiReport, ["overallScore", "overall_score"], computed.overallScore),
+          technicalScore: pickScore(aiReport, ["technicalScore", "technical_score"], computed.technicalScore),
+          communicationScore: pickScore(aiReport, ["communicationScore", "communication_score"], computed.communicationScore),
+          confidenceScore: pickScore(aiReport, ["confidenceScore", "confidence_score"], computed.confidenceScore),
+          summary: aiReport.summary || computed.summary,
+          strengths: aiReport.strengths || computed.strengths,
+          improvements: aiReport.improvements || computed.improvements,
+        }
         : {
-            overallScore: computed.overallScore,
-            technicalScore: computed.technicalScore,
-            communicationScore: computed.communicationScore,
-            confidenceScore: computed.confidenceScore,
-            summary: computed.summary,
-            strengths: computed.strengths,
-            improvements: computed.improvements,
-          };
+          overallScore: computed.overallScore,
+          technicalScore: computed.technicalScore,
+          communicationScore: computed.communicationScore,
+          confidenceScore: computed.confidenceScore,
+          summary: computed.summary,
+          strengths: computed.strengths,
+          improvements: computed.improvements,
+        };
 
       return NextResponse.json({ success: true, report });
     }
@@ -216,8 +216,8 @@ ${panelists.map((name) => `- ${PERSONAS[name].brief}`).join("\n")}
 
 CONTEXT:
 - Topic: ${topic}
-- Candidate Role/JD: ${jdContext || "Software Engineer"}
-- Candidate Background: ${resumeContext || "General tech background"}
+- Candidate Role/JD: ${jdContext || "Open / Any Background (do not assume coding unless mentioned)"}
+- Candidate Background: ${resumeContext || "Not specified — adapt to whatever the user brings"}
 
 FULL DISCUSSION SO FAR:
 ${historyText || "(Fresh start — Moderator opens warmly in 2 sentences, frames the topic clearly, and invites the candidate and group to jump in.)"}

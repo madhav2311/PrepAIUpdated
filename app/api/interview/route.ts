@@ -13,19 +13,19 @@ const DIFFICULTY_LADDER: Record<string, string[]> = {
 
 const FALLBACK_QUESTIONS: Record<string, string[]> = {
   easy: [
-    "Hey! Doing great — how about you? Whenever you're ready, tell me a bit about yourself and what you enjoy building.",
-    "Cool! What's a project you worked on recently that you actually had fun building?",
-    "What tech or tools feel like second nature to you right now?",
+    "Hey! Doing great — how about you? Whenever you're ready, tell me a bit about yourself and what you're studying, working on, or aiming for.",
+    "Cool! What's a project, activity, or achievement from college or work that you're really proud of?",
+    "What strengths or skills do you feel most confident using day to day?",
   ],
   medium: [
-    "Nice! Walk me through one tricky trade-off you ran into in a project you're proud of.",
-    "Say your favorite app suddenly got 10x the traffic tomorrow — what breaks first?",
-    "Tell me about a sneaky bug that gave you a headache and how you finally cracked it.",
+    "Nice! Tell me about a tricky situation or decision you had to handle recently and how it turned out.",
+    "If you were put in charge of a tight deadline with a mixed team, how would you keep everyone moving smoothly?",
+    "Walk me through a challenge that didn't go as planned at first — what did you learn from it?",
   ],
   hard: [
-    "How would you design a real-time chat/call app for a few million users without letting latency explode?",
-    "Your service randomly drops 0.1% of requests only at peak load with zero obvious logs — how do you hunt it down?",
-    "If you had to migrate a live database to a totally new schema with zero downtime, how would you play it?",
+    "Suppose two key stakeholders strongly disagree on the right direction and you have to make the call today. How do you decide?",
+    "Tell me about a high-pressure moment where you had to figure things out with incomplete information.",
+    "If you had to improve one major process in your field from scratch, where would you start and how would you measure success?",
   ],
 };
 
@@ -92,9 +92,9 @@ export async function POST(req: NextRequest) {
         )
         .join("\n");
 
-      const reportPrompt = `You are a cool, honest, encouraging senior engineer wrapping up a ${isFriendly ? "friendly chat/practice session" : "mock interview"} with ${userName}.
-Target Role / JD: ${jdContext || role || "Software Engineer"}
-Resume Summary: ${resumeContext || "General developer background"}${skillBlock}${pastBlock}
+      const reportPrompt = `You are a cool, honest, encouraging coach wrapping up a ${isFriendly ? "friendly chat/practice session" : "mock interview"} with ${userName}.
+Target Role / JD: ${jdContext || role || "General / Open Role (adapt to candidate's actual background)"}
+Resume Summary: ${resumeContext || "Not provided — judge only based on the actual conversation"} ${skillBlock}${pastBlock}
 
 FULL TRANSCRIPT:
 ${transcript || "(No transcript recorded)"}
@@ -129,52 +129,52 @@ Return strictly JSON (no markdown fences):
 
       const report = data
         ? {
-            overallScore: pickScore(
-              data,
-              ["overallScore", "overall_score", "overall"],
-              computed.overallScore,
-            ),
-            technicalScore: pickScore(
-              data,
-              ["technicalScore", "technical_score", "technical"],
-              computed.technicalScore,
-            ),
-            communicationScore: pickScore(
-              data,
-              ["communicationScore", "communication_score", "communication"],
-              computed.communicationScore,
-            ),
-            confidenceScore: pickScore(
-              data,
-              ["confidenceScore", "confidence_score", "confidence"],
-              computed.confidenceScore,
-            ),
-            summary: data.summary || computed.summary,
-            progress:
-              data.progress ||
-              (Array.isArray(pastSessions) && pastSessions.length > 0
-                ? "Nice job staying consistent — keep comparing your scores as you practice!"
-                : "First session logged — your baseline is set!"),
-            strengths: data.strengths || computed.strengths,
-            improvements: data.improvements || computed.improvements,
-            questionFeedback: Array.isArray(data.questionFeedback)
-              ? data.questionFeedback
-              : [],
-          }
+          overallScore: pickScore(
+            data,
+            ["overallScore", "overall_score", "overall"],
+            computed.overallScore,
+          ),
+          technicalScore: pickScore(
+            data,
+            ["technicalScore", "technical_score", "technical"],
+            computed.technicalScore,
+          ),
+          communicationScore: pickScore(
+            data,
+            ["communicationScore", "communication_score", "communication"],
+            computed.communicationScore,
+          ),
+          confidenceScore: pickScore(
+            data,
+            ["confidenceScore", "confidence_score", "confidence"],
+            computed.confidenceScore,
+          ),
+          summary: data.summary || computed.summary,
+          progress:
+            data.progress ||
+            (Array.isArray(pastSessions) && pastSessions.length > 0
+              ? "Nice job staying consistent — keep comparing your scores as you practice!"
+              : "First session logged — your baseline is set!"),
+          strengths: data.strengths || computed.strengths,
+          improvements: data.improvements || computed.improvements,
+          questionFeedback: Array.isArray(data.questionFeedback)
+            ? data.questionFeedback
+            : [],
+        }
         : {
-            overallScore: computed.overallScore,
-            technicalScore: computed.technicalScore,
-            communicationScore: computed.communicationScore,
-            confidenceScore: computed.confidenceScore,
-            summary: computed.summary,
-            progress:
-              Array.isArray(pastSessions) && pastSessions.length > 0
-                ? "Calculated from your live transcript — keep climbing!"
-                : "First session logged — calculated directly from your conversation!",
-            strengths: computed.strengths,
-            improvements: computed.improvements,
-            questionFeedback: [],
-          };
+          overallScore: computed.overallScore,
+          technicalScore: computed.technicalScore,
+          communicationScore: computed.communicationScore,
+          confidenceScore: computed.confidenceScore,
+          summary: computed.summary,
+          progress:
+            Array.isArray(pastSessions) && pastSessions.length > 0
+              ? "Calculated from your live transcript — keep climbing!"
+              : "First session logged — calculated directly from your conversation!",
+          strengths: computed.strengths,
+          improvements: computed.improvements,
+          questionFeedback: [],
+        };
 
       return NextResponse.json({ success: true, finished: true, report });
     }
@@ -195,8 +195,8 @@ Return strictly JSON (no markdown fences):
     };
 
     const personaStyle = isFriendly
-      ? `You're like a super chill, warm, funny, smart best friend who happens to be a great engineer — totally normal human vibes! Talk the way real friends talk over coffee: casual, encouraging, playful, zero stiffness, zero lecturing. If they say "how are you", "what's up", crack a joke, vent, chat about life/movies/college, or ask anything random, just roll with it and reply in a cool, natural way!`
-      : `You're a genuinely cool, laid-back, friendly senior engineer doing a conversational interview — NOT a stiff corporate robot! Be warm, human, and approachable. If they say "how are you", "hey buddy", crack a light joke, or make small talk, answer warmly and coolly first (e.g. "Doing awesome, thanks for asking! How's your day going?") before smoothly drifting back to the conversation — never scold them for being friendly! Only stay calm and firm if someone is genuinely abusive.`;
+      ? `You're like a super chill, warm, funny, smart best friend and mentor — totally normal human vibes! Talk the way real friends talk over coffee: casual, encouraging, playful, zero stiffness, zero lecturing. If they say "how are you", "what's up", crack a joke, vent, chat about life/college/career, or ask anything random, just roll with it and reply in a cool, natural way!`
+      : `You're a genuinely cool, laid-back, friendly mentor/interviewer doing a conversational interview — NOT a stiff corporate robot! Be warm, human, and approachable. If they say "how are you", "hey buddy", crack a light joke, or make small talk, answer warmly and coolly first (e.g. "Doing awesome, thanks for asking! How's your day going?") before smoothly drifting back to the conversation — never scold them for being friendly! Only stay calm and firm if someone is genuinely abusive.`;
 
     const openingNote = isFriendly
       ? idx === 0
@@ -227,17 +227,19 @@ Return strictly JSON (no markdown fences):
     const systemInstruction = `${personaStyle}
 
 STRICT CONTEXT-AWARENESS & ANTI-DRIFT RULES:
-- Track EVERY detail from the candidate's resume, target role/JD, key skills, past sessions, and earlier turns in this conversation (projects, names, tools, metrics, goals, answers).
+- NEVER assume the candidate is from a software/coding background or mention React, Next.js, TypeScript, APIs, or coding UNLESS the candidate explicitly selected a tech role, pasted a tech resume, or brought up tech themselves!
+- If the candidate is from a non-tech background (arts, commerce, MBA, HR, marketing, sales, finance, healthcare, teaching, operations, fresher, or general), adapt 100% to THEIR world with zero coding jargon — ask fair, warm, domain-relevant or behavioral questions.
+- Track EVERY detail from the candidate's resume, target role/JD, key skills, past sessions, and earlier turns in this conversation (projects, experiences, tools, goals, answers).
 - Never invent facts, projects, or quotes the candidate did NOT actually say.
-- Never repeat a question already asked. Build directly on what the candidate just said — reference their exact words or project when asking your follow-up.
-- Stay focused on the target role, JD, skills, and the active conversation thread — do NOT wander into random unrelated domains or tech stacks they aren't interviewing for.
+- Never repeat a question already asked. Build directly on what the candidate just said — reference their exact words or experience when asking your follow-up.
+- Stay focused on the candidate's actual background, target role, and active conversation thread.
 - ${isFriendly ? 'In Friendly Mode, if they greet you ("how are you?"), joke, or ask something casual, reply naturally and warmly like a real friend — stay aware of everything you two discussed earlier and never randomly lose the thread.' : 'If they greet you ("how are you?"), crack a light joke, or drop quick small talk, respond warmly and coolly in one short human line first — then smoothly bridge right back to the interview context and active question/topic.'}
 - Keep spoken replies concise and natural: 2-4 crisp sentences, contractions, no markdown, no bullets, no robotic templates.`;
 
     const prompt = `SESSION CONTEXT:
 - Candidate Name: ${userName}
-- Target Role / JD: ${jdContext || role || "Software Engineer"}
-- Resume Highlights: ${resumeContext || "General developer background"}${skillBlock}${pastBlock}
+- Target Role / JD: ${jdContext || role || "General / Open Role (adapt to the candidate's actual background)"}
+- Resume Highlights: ${resumeContext || "Not provided yet — discover their actual background naturally before assuming any field"}${skillBlock}${pastBlock}
 
 FULL CONVERSATION SO FAR:
 ${transcriptContext}
@@ -281,7 +283,7 @@ Return strictly JSON (no markdown fences):
       } else {
         nextQuestion =
           FALLBACK_QUESTIONS[currentLevel][
-            idx % FALLBACK_QUESTIONS[currentLevel].length
+          idx % FALLBACK_QUESTIONS[currentLevel].length
           ];
       }
       evaluation = "Keeping the vibe natural.";
