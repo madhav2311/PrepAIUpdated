@@ -198,10 +198,13 @@ export default function AnalyticsPage() {
   if (unauthorized) {
     return (
       <div className="min-h-screen aurora text-slate-100 flex items-center justify-center p-6">
-        <div className="glass rounded-2xl p-8 max-w-sm text-center">
-          <h1 className="text-lg font-bold text-gradient mb-2">Sign in to see your progress</h1>
-          <p className="text-sm text-slate-400 mb-5">Analytics are built from your saved practice sessions.</p>
-          <Link href="/login" className="bg-gradient-to-r from-orange-500 to-rose-500 text-slate-950 font-semibold px-6 py-2.5 rounded-xl text-sm">Sign In</Link>
+        <div className="glass rounded-2xl p-8 max-w-md text-center space-y-4">
+          <h1 className="text-lg font-bold text-gradient">Track your progress over time</h1>
+          <p className="text-sm text-slate-400">You can practice freely as a guest! Sign in whenever you want to save sessions, earn XP, and unlock charts & downloadable reports.</p>
+          <div className="flex flex-col sm:flex-row gap-2 justify-center pt-1">
+            <Link href="/interview" className="bg-gradient-to-r from-orange-500 to-rose-500 text-slate-950 font-semibold px-5 py-2.5 rounded-xl text-sm">Practice Now</Link>
+            <Link href="/login" className="glass hover:bg-slate-800/60 text-slate-200 font-medium px-5 py-2.5 rounded-xl text-sm">Sign In</Link>
+          </div>
         </div>
       </div>
     );

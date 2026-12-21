@@ -16,10 +16,8 @@ const FALLBACK_REBUTTALS = [
 
 export async function POST(req: NextRequest) {
   try {
-    const session = getSessionFromRequest(req);
-    if (!session?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    // Allow both signed-in users and guests to debate AI Riya
+    getSessionFromRequest(req);
 
     const {
       topic,

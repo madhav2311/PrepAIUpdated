@@ -62,41 +62,13 @@ async function verifyToken(token: string): Promise<boolean> {
   }
 }
 
-const PROTECTED_PREFIXES = [
-  "/dashboard",
-  "/interview",
-  "/group-discussion",
-  "/gd-room",
-  "/debate",
-  "/friends",
-  "/leaderboard",
-  "/analytics",
-  "/profile",
-  "/codex",
-];
-
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
-
-  const isProtectedPage = PROTECTED_PREFIXES.some((p) =>
-    pathname.startsWith(p),
-  );
-
   const token = req.cookies.get(COOKIE_NAME)?.value;
   const authed = token ? await verifyToken(token) : false;
 
-  // Redirect unauthenticated users to login (preserve intended destination)
-  if (isProtectedPage && !authed) {
-    const loginUrl = new URL("/login", req.url);
-    loginUrl.searchParams.set("next", pathname);
-    const res = NextResponse.redirect(loginUrl);
-    if (token) {
-      res.cookies.set(COOKIE_NAME, "", { path: "/", maxAge: 0 });
-    }
-    return res;
-  }
-
-  // Redirect authed users away from auth pages
+  // Guests can freely use PrepAI without signing in.
+  // If a signed-in user visits /login or /signup, send them to the dashboard.
   if ((pathname === "/login" || pathname === "/signup") && authed) {
     return NextResponse.redirect(new URL("/dashboard", req.url));
   }
@@ -105,18 +77,5 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/dashboard/:path*",
-    "/interview/:path*",
-    "/group-discussion/:path*",
-    "/gd-room/:path*",
-    "/debate/:path*",
-    "/friends/:path*",
-    "/leaderboard/:path*",
-    "/analytics/:path*",
-    "/profile/:path*",
-    "/codex/:path*",
-    "/login",
-    "/signup",
-  ],
+  matcher: ["/login", "/signup"],
 };

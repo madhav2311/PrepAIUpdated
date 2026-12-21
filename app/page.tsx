@@ -37,6 +37,9 @@ export default function LandingPage() {
           Prep<span className="text-gradient">AI</span>
         </div>
         <div className="flex items-center gap-3">
+          <Link href="/dashboard" className="text-sm text-slate-300 hover:text-white transition px-4 py-2">
+            Try Free
+          </Link>
           <Link href="/login" className="text-sm text-slate-300 hover:text-white transition px-4 py-2">
             Sign In
           </Link>
@@ -66,16 +69,16 @@ export default function LandingPage() {
         </p>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-10 animate-fade-up" style={{ animationDelay: '0.2s' }}>
           <Link
-            href="/signup"
+            href="/dashboard"
             className="bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-400 hover:to-rose-400 text-slate-950 font-semibold px-8 py-3.5 rounded-xl shadow-xl shadow-orange-500/30 transition flex items-center gap-2"
           >
-            Start Free Practice <ArrowRight className="w-4 h-4" />
+            Start Practicing (No Sign-Up) <ArrowRight className="w-4 h-4" />
           </Link>
           <Link
             href="/login"
             className="glass card-glow font-medium px-8 py-3.5 rounded-xl text-slate-200 transition flex items-center gap-2"
           >
-            I already have an account
+            Sign in to save progress
           </Link>
         </div>
 

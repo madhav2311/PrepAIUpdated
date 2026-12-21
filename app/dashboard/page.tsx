@@ -36,8 +36,8 @@ export default function DashboardPage() {
     fetch('/api/sessions').then((r) => (r.ok ? r.json() : null)).then((d) => setSessions(d?.sessions ?? [])).catch(() => {}).finally(() => setLoaded(true));
   }, []);
 
-  const firstName = user?.name?.split(' ')[0] || 'there';
-  const roleLabel = profile?.targetRole?.trim() || 'No target role set — add it in your Profile Hub';
+  const firstName = user?.name?.split(' ')[0] || '';
+  const roleLabel = profile?.targetRole?.trim() || (user ? 'No target role set — add it in your Profile Hub' : 'Guest Mode · No sign-in required');
   const total = sessions.length;
   const scored = sessions.filter((s) => typeof s.metrics?.technicalScore === 'number');
   const avg = (pick: (s: SessionLog) => number | undefined) => {
@@ -99,7 +99,7 @@ export default function DashboardPage() {
             Readiness <span className="text-orange-400 font-bold">{readiness !== null ? `${readiness}/100` : '—'}</span>
           </div>
           <h2 className="text-2xl md:text-3xl font-extrabold text-white mb-2">
-            Good to see you, {firstName}.{total > 0 ? ' Your next drill is ready.' : ' Let\u2019s get you interview-ready.'}
+            {firstName ? `Good to see you, ${firstName}.` : 'Welcome to PrepAI.'}{total > 0 ? ' Your next drill is ready.' : ' Let\u2019s get you interview-ready.'}
           </h2>
           <p className="text-slate-400 text-sm md:text-base max-w-2xl mb-6">
             {total > 0

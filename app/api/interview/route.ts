@@ -31,9 +31,7 @@ const FALLBACK_QUESTIONS: Record<string, string[]> = {
 export async function POST(req: NextRequest) {
   try {
     const session = getSessionFromRequest(req);
-    if (!session?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const userName = session?.name || "Candidate";
 
     const {
       resumeContext,
@@ -89,7 +87,7 @@ export async function POST(req: NextRequest) {
         )
         .join("\n");
 
-      const reportPrompt = `You are a thoughtful, perceptive senior engineer wrapping up a mock interview with ${session.name || "the candidate"}.
+      const reportPrompt = `You are a thoughtful, perceptive senior engineer wrapping up a mock interview with ${userName}.
 Target Role / JD: ${jdContext || role || "Software Engineer"}
 Resume Summary: ${resumeContext || "General developer background"}${skillBlock}${pastBlock}
 
@@ -164,10 +162,10 @@ Return strictly JSON (no markdown fences):
 
     const openingNote = isFriendly
       ? idx === 0
-        ? `This is the start of a relaxed, friendly chat with ${session.name?.split(" ")[0] || "your buddy"}! Say hi warmly like a friend, keep zero pressure, and ask something easy and conversational (what's on their mind, how prep is going, or if they want to warm up with a casual question).`
+        ? `This is the start of a relaxed, friendly chat with ${userName.split(" ")[0] || "your buddy"}! Say hi warmly like a friend, keep zero pressure, and ask something easy and conversational (what's on their mind, how prep is going, or if they want to warm up with a casual question).`
         : `This is an open, normal friendly conversation (turn ${idx + 1}). Just respond naturally to whatever they just said! If they're chatting casually or asking an off-topic question, answer it genuinely like a friend (no scolding or forcing back to an interview!). If they ask for a hint, explanation, or feedback, give it clearly and warmly. If it feels natural, end with a light follow-up or ask if they want to try a practice question — never force one if they're just talking.`
       : idx === 0
-        ? `This is the VERY FIRST turn of the interview! Greet ${session.name?.split(" ")[0] || "them"} warmly and naturally (no stiff script!), briefly reference the role or something interesting from their resume if provided, and open with an easy, inviting conversation-starter question.`
+        ? `This is the VERY FIRST turn of the interview! Greet ${userName.split(" ")[0] || "them"} warmly and naturally (no stiff script!), briefly reference the role or something interesting from their resume if provided, and open with an easy, inviting conversation-starter question.`
         : `This is turn ${idx + 1} of ${MAX_QUESTIONS}. React directly and authentically to what the candidate just said — if they made a sharp point, build on it; if they made small talk, answer warmly and smoothly steer back; if they drifted off-topic or got rude, respond calmly, firmly, and naturally in your own words (never a canned script!) and guide them back. Then flow naturally into ONE clear question.`;
 
     const depthLine = isFriendly
@@ -177,7 +175,7 @@ Return strictly JSON (no markdown fences):
     const prompt = `${personaStyle}
 You are running a live spoken voice conversation, so write how a real human SPEAKS: natural rhythm, contractions, varied sentence length, 2-4 concise sentences total. No bullet lists, no markdown, no robotic phrasing like "Thank you for your response. Moving on to question number...".
 
-Candidate Name: ${session.name || "Candidate"}
+Candidate Name: ${userName}
 Target Role / JD: ${jdContext || role || "Software Engineer"}
 Resume Highlights: ${resumeContext || "General developer background"}${skillBlock}${pastBlock}
 

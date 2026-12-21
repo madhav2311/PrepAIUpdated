@@ -32,10 +32,8 @@ interface IncomingMessage {
 
 export async function POST(req: NextRequest) {
   try {
-    const me = await getSessionUser(req);
-    if (!me) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    // Optional auth: guests can chat live with Gemini; signed-in users get profile context
+    const me = await getSessionUser(req).catch(() => null);
 
     const body = await req.json();
     const rawMode = String(body?.mode ?? "general");
@@ -54,14 +52,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const profileSnippet = [
-      `User Name: ${me.name}`,
-      me.targetRole ? `Target Role: ${me.targetRole}` : "",
-      me.resumeText ? `Resume Highlights: ${me.resumeText.slice(0, 1200)}` : "",
-      me.jdText ? `Target JD Highlights: ${me.jdText.slice(0, 1000)}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
+    const profileSnippet = me
+      ? [
+          `User Name: ${me.name}`,
+          me.targetRole ? `Target Role: ${me.targetRole}` : "",
+          me.resumeText ? `Resume Highlights: ${me.resumeText.slice(0, 1200)}` : "",
+          me.jdText ? `Target JD Highlights: ${me.jdText.slice(0, 1000)}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : "";
 
     const systemInstruction = `${MODE_GUIDES[mode]}
 

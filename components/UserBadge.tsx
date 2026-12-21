@@ -70,6 +70,21 @@ export default function UserBadge() {
     ? user.name.trim()[0].toUpperCase()
     : '··';
 
+  if (!user) {
+    return (
+      <div className="flex items-center gap-2">
+        <ThemePaletteMenu />
+        <ThemeToggle />
+        <Link
+          href="/login"
+          className="text-xs font-semibold bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-400 hover:to-rose-400 text-slate-950 px-4 py-2 rounded-xl shadow-lg shadow-orange-500/20 transition"
+        >
+          Sign In
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="relative" ref={ref}>
       {/* Avatar button — the user icon doubles as the profile entry point */}

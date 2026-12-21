@@ -91,10 +91,8 @@ function fallback(
 
 export async function POST(req: NextRequest) {
   try {
-    const me = await getSessionUser(req);
-    if (!me) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const me = await getSessionUser(req).catch(() => null);
+    const userName = me?.name || "Guest";
 
     const {
       action,
@@ -117,7 +115,7 @@ export async function POST(req: NextRequest) {
 
       const reportPrompt = `You are a supportive, sharp communication coach evaluating a live Group Discussion session.
 Topic: ${topic || "Group Discussion"}
-Candidate: ${me.name}
+Candidate: ${userName}
 
 TRANSCRIPT:
 ${transcript || "(No transcript recorded)"}
@@ -194,7 +192,7 @@ Score the candidate honestly and encouragingly based on participation, clarity, 
     const prompt = `You are directing a lively, natural, human-feeling group discussion in PrepAI (like smart friends/peers debating live, powered by Gemini — NEVER stiff, scripted, or robotic!).
 
 Participants (${participantCount} total):
-- Human User: ${me.name}
+- Human User: ${userName}
 - AI Panelists:
 ${panelists.map((name) => `- ${PERSONAS[name].brief}`).join("\n")}
 
