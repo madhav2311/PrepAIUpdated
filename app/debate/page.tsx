@@ -369,6 +369,7 @@ export default function DebatePage() {
         body: JSON.stringify({ action: 'create', topic, side: userSide }),
       });
       const d = await res.json();
+      if (res.status === 401) throw new Error('Sign in to create a Friend Debate room.');
       if (!d.code) throw new Error(d.error || 'Could not create room');
       setRoomCode(d.code);
     } catch (e: any) { setError(e.message); }
@@ -384,29 +385,12 @@ export default function DebatePage() {
         body: JSON.stringify({ action: 'join', code: joinCode.trim().toUpperCase() }),
       });
       const d = await res.json();
+      if (res.status === 401) throw new Error('Sign in to join a Friend Debate room.');
       if (d.error) throw new Error(d.error);
       setRoomCode(joinCode.trim().toUpperCase());
       setStep('live');
     } catch (e: any) { setError(e.message); }
   };
-
-  if (authed === false) {
-    return (
-      <div className="min-h-screen aurora text-slate-100 p-8 flex items-center justify-center relative">
-        <div className="max-w-md w-full glass rounded-2xl p-8 text-center relative z-10 animate-fade-up">
-          <div className="p-3 bg-orange-500/10 text-orange-400 rounded-xl ring-1 ring-orange-500/30 w-fit mx-auto mb-4">
-            <Flame className="w-6 h-6" />
-          </div>
-          <h1 className="text-xl font-bold text-gradient mb-2">Sign in to debate</h1>
-          <p className="text-sm text-slate-400 mb-6">1-on-1 live voice debates are for signed-in members. Create a free account to step into the arena.</p>
-          <Link href="/login" className="btn-hot w-full bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-400 hover:to-rose-400 text-slate-950 font-semibold py-3 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-orange-500/30">
-            <Flame className="w-4 h-4" /> Sign In
-          </Link>
-          <p className="text-xs text-slate-500 mt-4">New here? <Link href="/signup" className="text-orange-400 hover:underline">Create an account</Link></p>
-        </div>
-      </div>
-    );
-  }
 
   if (step === 'setup') {
     return (
