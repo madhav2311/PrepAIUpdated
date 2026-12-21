@@ -223,11 +223,10 @@ FULL DISCUSSION SO FAR:
 ${historyText || "(Fresh start — Moderator opens warmly in 2 sentences, frames the topic clearly, and invites the candidate and group to jump in.)"}
 
 SPECIAL INSTRUCTION:
-${
-  interrupted
-    ? `The user just raised their hand to speak! Respond as ${suggestedNext} yielding the floor gracefully and naturally in 1 short sentence (e.g. "Oh go ahead, I'd love to hear your take!"). Set "userTurnAllowed": true.`
-    : `Respond ONLY as "${suggestedNext}". React directly to the latest speaker's exact point while staying true to ${suggestedNext}'s persona and the topic. Vary argument strength (sometimes a flawed/weak take the user can poke holes in, sometimes a sharp/strong take). Set "userTurnAllowed": true.`
-}
+${interrupted
+        ? `The user just raised their hand to speak! Respond as ${suggestedNext} yielding the floor gracefully and naturally in 1 short sentence (e.g. "Oh go ahead, I'd love to hear your take!"). Set "userTurnAllowed": true.`
+        : `Respond ONLY as "${suggestedNext}". React directly to the latest speaker's exact point while staying true to ${suggestedNext}'s persona and the topic. Vary argument strength (sometimes a flawed/weak take the user can poke holes in, sometimes a sharp/strong take). Set "userTurnAllowed": true.`
+      }
 
 Output strictly JSON (no markdown fences):
 {
@@ -242,9 +241,9 @@ Output strictly JSON (no markdown fences):
     const { data } = await generateGeminiJson<OrchestratorResponse>(prompt, {
       models: FAST_MODELS,
       systemInstruction,
-      maxOutputTokens: 500,
+      maxOutputTokens: 320,
       temperature: 0.72,
-      timeoutMs: 9000,
+      timeoutMs: 6500,
     });
 
     if (data?.activeSpeaker && data?.statement) {

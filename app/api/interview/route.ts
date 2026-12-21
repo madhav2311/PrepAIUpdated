@@ -216,12 +216,12 @@ Return strictly JSON (no markdown fences):
     const transcriptContext =
       safeHistory.length > 0
         ? safeHistory
-            .slice(-24)
-            .map(
-              (m: any, i: number) =>
-                `[${i + 1}] ${m.role === "interviewer" ? "You" : userName}: ${String(m.text || "").trim()}`,
-            )
-            .join("\n")
+          .slice(-24)
+          .map(
+            (m: any, i: number) =>
+              `[${i + 1}] ${m.role === "interviewer" ? "You" : userName}: ${String(m.text || "").trim()}`,
+          )
+          .join("\n")
         : "(Conversation just started — no prior turns yet.)";
 
     const systemInstruction = `${personaStyle}
@@ -264,9 +264,9 @@ Return strictly JSON (no markdown fences):
     const { data } = await generateGeminiJson<any>(prompt, {
       models: FAST_MODELS,
       systemInstruction,
-      maxOutputTokens: 500,
+      maxOutputTokens: 320,
       temperature: 0.72,
-      timeoutMs: 9000,
+      timeoutMs: 6500,
     });
 
     let nextQuestion = data?.nextQuestion?.trim() || "";

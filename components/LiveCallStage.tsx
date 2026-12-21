@@ -72,7 +72,7 @@ export default function LiveCallStage({
   onEndCall,
   transcript,
   ending = false,
-  autoSendDelayMs = 2200,
+  autoSendDelayMs = 1200,
   orbAccent = 'orange',
   extraControl,
 }: LiveCallStageProps) {

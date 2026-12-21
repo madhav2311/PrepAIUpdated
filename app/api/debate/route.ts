@@ -134,9 +134,9 @@ Return JSON only:
     const { data } = await generateGeminiJson<{ argument?: string; tactic?: string }>(prompt, {
       models: FAST_MODELS,
       systemInstruction,
-      maxOutputTokens: 450,
+      maxOutputTokens: 300,
       temperature: 0.72,
-      timeoutMs: 9000,
+      timeoutMs: 6500,
     });
 
     if (data?.argument) {
