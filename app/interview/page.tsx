@@ -404,6 +404,7 @@ export default function InterviewRoomPage() {
     recognizerRef.current?.resetTranscript(); // start fresh for the next answer
     setInput('');
     const updatedMessages = [...messagesRef.current, { role: 'user', text: msgToSend }];
+    messagesRef.current = updatedMessages;
     setMessages(updatedMessages);
     setLoading(true);
 

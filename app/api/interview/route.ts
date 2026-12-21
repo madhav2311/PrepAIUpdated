@@ -68,11 +68,11 @@ export async function POST(req: NextRequest) {
     const pastBlock =
       Array.isArray(pastSessions) && pastSessions.length > 0
         ? `\nCandidate's past interview scores (oldest → newest): ${(pastSessions as any[])
-            .map(
-              (s, i) =>
-                `#${i + 1}: overall ${s.overall ?? "n/a"}, tech ${s.technical ?? "n/a"}, comms ${s.communication ?? "n/a"}, conf ${s.confidence ?? "n/a"}${s.weakness ? ` (focus: ${s.weakness})` : ""}`,
-            )
-            .join("; ")}`
+          .map(
+            (s, i) =>
+              `#${i + 1}: overall ${s.overall ?? "n/a"}, tech ${s.technical ?? "n/a"}, comms ${s.communication ?? "n/a"}, conf ${s.confidence ?? "n/a"}${s.weakness ? ` (focus: ${s.weakness})` : ""}`,
+          )
+          .join("; ")}`
         : "";
 
     // ---- Final evaluation report ----
@@ -210,25 +210,50 @@ Return strictly JSON (no markdown fences):
       ? `Keep it completely natural and chill — only go toward ${currentLevel.toUpperCase()} tech depth if they want to practice.`
       : `Target depth when asking tech questions: ${currentLevel.toUpperCase()} — ${levelGuidance[currentLevel]}`;
 
-    const prompt = `${personaStyle}
-You are speaking out loud in a live conversation, so write like a real human talks: natural rhythm, contractions, warm tone, 2-4 crisp sentences. No markdown, no bullet lists, no robotic templates like "Thank you for your response. Let us proceed."
+    const safeHistory = Array.isArray(conversationHistory)
+      ? conversationHistory
+      : [];
+    const transcriptContext =
+      safeHistory.length > 0
+        ? safeHistory
+            .slice(-24)
+            .map(
+              (m: any, i: number) =>
+                `[${i + 1}] ${m.role === "interviewer" ? "You" : userName}: ${String(m.text || "").trim()}`,
+            )
+            .join("\n")
+        : "(Conversation just started — no prior turns yet.)";
 
-Candidate Name: ${userName}
-Target Role / JD: ${jdContext || role || "Software Engineer"}
-Resume Highlights: ${resumeContext || "General developer background"}${skillBlock}${pastBlock}
+    const systemInstruction = `${personaStyle}
 
-Recent conversation:
-${JSON.stringify((Array.isArray(conversationHistory) ? conversationHistory : []).slice(-8))}
+STRICT CONTEXT-AWARENESS & ANTI-DRIFT RULES:
+- Track EVERY detail from the candidate's resume, target role/JD, key skills, past sessions, and earlier turns in this conversation (projects, names, tools, metrics, goals, answers).
+- Never invent facts, projects, or quotes the candidate did NOT actually say.
+- Never repeat a question already asked. Build directly on what the candidate just said — reference their exact words or project when asking your follow-up.
+- Stay focused on the target role, JD, skills, and the active conversation thread — do NOT wander into random unrelated domains or tech stacks they aren't interviewing for.
+- ${isFriendly ? 'In Friendly Mode, if they greet you ("how are you?"), joke, or ask something casual, reply naturally and warmly like a real friend — stay aware of everything you two discussed earlier and never randomly lose the thread.' : 'If they greet you ("how are you?"), crack a light joke, or drop quick small talk, respond warmly and coolly in one short human line first — then smoothly bridge right back to the interview context and active question/topic.'}
+- Keep spoken replies concise and natural: 2-4 crisp sentences, contractions, no markdown, no bullets, no robotic templates.`;
 
-Candidate's latest message: "${userResponse ?? ""}"
+    const prompt = `SESSION CONTEXT:
+- Candidate Name: ${userName}
+- Target Role / JD: ${jdContext || role || "Software Engineer"}
+- Resume Highlights: ${resumeContext || "General developer background"}${skillBlock}${pastBlock}
+
+FULL CONVERSATION SO FAR:
+${transcriptContext}
+
+CANDIDATE'S LATEST MESSAGE:
+"${userResponse ?? ""}"
+
+TURN GUIDANCE:
 ${openingNote}
 ${depthLine}${askedBlock}
 ${expressive ? 'Optionally add at most 1 subtle spoken cue like [pause] or [laughs] only when it genuinely fits.' : ""}
 
 Return strictly JSON (no markdown fences):
 {
-  "evaluation": "Brief, friendly 1-line internal note on how their last reply landed",
-  "nextQuestion": "Your complete natural spoken reply",
+  "evaluation": "Brief, natural 1-line note on how their reply connected to the context",
+  "nextQuestion": "Your complete natural spoken reply grounded in the conversation above",
   "currentLevel": "${currentLevel}",
   "repeatQuestion": false,
   "isConductIssue": false
@@ -236,9 +261,10 @@ Return strictly JSON (no markdown fences):
 
     const { data } = await generateGeminiJson<any>(prompt, {
       models: FAST_MODELS,
+      systemInstruction,
       maxOutputTokens: 500,
-      temperature: 0.95,
-      timeoutMs: 10000,
+      temperature: 0.72,
+      timeoutMs: 9000,
     });
 
     let nextQuestion = data?.nextQuestion?.trim() || "";

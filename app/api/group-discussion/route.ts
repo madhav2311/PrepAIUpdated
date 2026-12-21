@@ -92,10 +92,8 @@ function fallback(
 
 export async function POST(req: NextRequest) {
   try {
-    const me = await getSessionUser(req);
-    if (!me) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const me = await getSessionUser(req).catch(() => null);
+    const userName = me?.name || "Guest";
 
     const {
       action,
@@ -118,7 +116,7 @@ export async function POST(req: NextRequest) {
 
       const reportPrompt = `You are a supportive, sharp communication coach evaluating a live Group Discussion session.
 Topic: ${topic || "Group Discussion"}
-Candidate: ${me.name}
+Candidate: ${userName}
 
 TRANSCRIPT:
 ${transcript || "(No transcript recorded)"}
@@ -195,34 +193,40 @@ Score the candidate honestly and encouragingly based on participation, clarity, 
     }
 
     const historyText = safeHistory
-      .slice(-10)
+      .slice(-24)
       .map(
-        (t) =>
-          `${t.speaker} [${t.argumentStrength ?? "n/a"}]: ${t.statement}`,
+        (t, i) =>
+          `[${i + 1}] ${t.speaker} [${t.argumentStrength ?? "n/a"}]: ${t.statement}`,
       )
       .join("\n");
 
-const prompt = `You are directing a super chill, lively, natural group discussion in PrepAI (like smart college friends debating over coffee, NEVER stiff or robotic!).
-If the user says "how are you", jokes around, or chats casually, have the speaker respond warmly and coolly like a normal friend first before keeping the conversation rolling!
+    const systemInstruction = `You are directing a super chill, lively, natural group discussion in PrepAI (like smart college friends talking over coffee — never stiff or robotic).
 
-Participants (${participantCount} total):
-- Human User: ${me.name}
+STRICT CONTEXT-AWARENESS & ANTI-DRIFT RULES:
+- Every speaker must stay strictly locked to the TOPIC ("${topic}"), the candidate's target role/JD/background, and their OWN persona traits.
+- Track EVERY point raised by the candidate and panelists so far — directly reference what was JUST said accurately, and never hallucinate or misquote someone.
+- Never repeat an identical argument already made in the transcript.
+- If the user greets the room ("how are you?"), jokes, or makes brief small talk, respond warmly and coolly in one natural line first — then gently steer back to the discussion topic.
+- Write natural spoken dialogue: 2-3 crisp sentences, contractions, zero markdown.`;
+
+    const prompt = `PARTICIPANTS (${participantCount} total):
+- Human User: ${userName}
 - AI Panelists:
 ${panelists.map((name) => `- ${PERSONAS[name].brief}`).join("\n")}
 
-Context:
+CONTEXT:
 - Topic: ${topic}
 - Candidate Role/JD: ${jdContext || "Software Engineer"}
 - Candidate Background: ${resumeContext || "General tech background"}
 
-Recent conversation:
-${historyText || "(Fresh start — Moderator opens warmly in 2 sentences and invites the group & candidate to jump in.)"}
+FULL DISCUSSION SO FAR:
+${historyText || "(Fresh start — Moderator opens warmly in 2 sentences, frames the topic clearly, and invites the candidate and group to jump in.)"}
 
-Special instruction:
+SPECIAL INSTRUCTION:
 ${
   interrupted
     ? `The user just raised their hand to speak! Respond as ${suggestedNext} yielding the floor gracefully and naturally in 1 short sentence (e.g. "Oh go ahead, I'd love to hear your take!"). Set "userTurnAllowed": true.`
-    : `Respond ONLY as "${suggestedNext}". Speak like a real human talking aloud: 2-3 punchy conversational sentences, contractions, directly reacting to what was JUST said by name. Vary argument strength (sometimes a flawed/weak take the user can poke holes in, sometimes a sharp/strong take). Set "userTurnAllowed": true so the user can always respond or jump in right after.`
+    : `Respond ONLY as "${suggestedNext}". React directly to the latest speaker's exact point while staying true to ${suggestedNext}'s persona and the topic. Vary argument strength (sometimes a flawed/weak take the user can poke holes in, sometimes a sharp/strong take). Set "userTurnAllowed": true.`
 }
 
 Output strictly JSON (no markdown fences):
@@ -230,16 +234,17 @@ Output strictly JSON (no markdown fences):
   "activeSpeaker": "${suggestedNext}",
   "speakerGender": "${suggestedNext === "Moderator" ? "neutral" : PERSONAS[suggestedNext]?.gender ?? "neutral"}",
   "argumentStrength": "weak | moderate | strong | intro",
-  "statement": "natural spoken dialogue with zero markdown",
+  "statement": "natural spoken dialogue grounded in the discussion above",
   "userTurnAllowed": true,
-  "coachingTip": "one short, genuinely useful real-time whisper for the candidate"
+  "coachingTip": "one short, genuinely useful real-time whisper tied to the latest turn"
 }`;
 
     const { data } = await generateGeminiJson<OrchestratorResponse>(prompt, {
       models: FAST_MODELS,
+      systemInstruction,
       maxOutputTokens: 500,
-      temperature: 0.92,
-      timeoutMs: 10000,
+      temperature: 0.72,
+      timeoutMs: 9000,
     });
 
     if (data?.activeSpeaker && data?.statement) {

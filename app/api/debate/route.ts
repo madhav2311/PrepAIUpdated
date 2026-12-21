@@ -31,15 +31,15 @@ export async function POST(req: NextRequest) {
       difficulty = "medium",
     } = await req.json();
 
-    const turns: DebateTurn[] = Array.isArray(history) ? history.slice(-10) : [];
+    const turns: DebateTurn[] = Array.isArray(history) ? history.slice(-24) : [];
     const historyText =
       turns.length > 0
         ? turns
             .map(
-              (t) => `${t.speaker === "user" ? "User" : "Riya"}: ${t.text}`,
+              (t, i) => `[${i + 1}] ${t.speaker === "user" ? "User" : "Riya"}: ${t.text}`,
             )
             .join("\n")
-        : "(Debate just started — give a crisp, engaging opening take.)";
+        : "(Debate just started — give a crisp, engaging opening take on the topic.)";
 
     // ---- Final verdict ----
     if (action === "verdict") {
@@ -109,27 +109,34 @@ Judge fairly on clarity, reasoning, evidence, responsiveness to pushback, and pe
           ? "Bring sharp, witty, high-level debating energy — spot weak premises, demand real evidence, pressure-test edge cases, while staying respectful and fun to argue with."
           : "Balance warmth and bite: genuinely engage their strongest point, then flip the frame with a smart counter.";
 
-    const prompt = `You are Riya — cool, witty, chill, genuinely fun to talk to, debating live over voice like a sharp friend (think Gemini chatting casually, NEVER stiff or robotic!).
-Speak naturally in 2-4 spoken sentences. Use contractions, varied cadence, and roll with whatever the user says! If they say "how are you", crack a joke, or go casual, answer warmly and coolly first ("Doing awesome, appreciate you asking! Ready to spar whenever you are —") before playfully tying back to the topic. No markdown, no bullet points.
+    const systemInstruction = `You are Riya — cool, witty, chill, genuinely fun to talk to, debating live over voice like a sharp friend.
 
-TOPIC: ${topic}
-You argue: ${opponentSide}
-The user argues: ${userSide}
+STRICT CONTEXT-AWARENESS & ANTI-DRIFT RULES:
+- Stay 100% locked to the debate TOPIC ("${topic}") and YOUR assigned side ("${opponentSide}"). Never flip sides, forget your stance, or drift onto unrelated subjects.
+- Track EVERY point made by both you and the user across the full transcript — directly address the user's LATEST point and never repeat a rebuttal you already made.
+- Never invent quotes or claim the user said something they didn't.
+- If the user greets you ("how are you?"), jokes, or drops brief small talk, answer warmly and coolly in one quick line first — then smoothly tie right back to the topic and your side.
+- Speak naturally in 2-4 crisp spoken sentences with contractions. Zero markdown, zero bullet points.`;
 
-CONVERSATION SO FAR:
+    const prompt = `TOPIC: ${topic}
+Your side (defend this consistently): ${opponentSide}
+User's side: ${userSide}
+
+FULL DEBATE SO FAR:
 ${historyText}
 
 ${difficultyHint}
-Mix up your angle every turn (challenge an assumption, ask for evidence, reframe the stakes, concede a piece and pivot, spotlight a real-world trade-off).
+Mix up your tactic compared to your previous turns (assumption-attack, evidence-demand, reframe, trade-off, concession-pivot).
 
 Return JSON only:
-{ "argument": "your natural spoken reply", "tactic": "assumption-attack | evidence-demand | reframe | trade-off | concession-pivot" }`;
+{ "argument": "your natural spoken reply anchored to the topic and latest turn", "tactic": "assumption-attack | evidence-demand | reframe | trade-off | concession-pivot" }`;
 
     const { data } = await generateGeminiJson<{ argument?: string; tactic?: string }>(prompt, {
       models: FAST_MODELS,
+      systemInstruction,
       maxOutputTokens: 450,
-      temperature: 0.95,
-      timeoutMs: 10000,
+      temperature: 0.72,
+      timeoutMs: 9000,
     });
 
     if (data?.argument) {
@@ -140,8 +147,8 @@ Return JSON only:
       success: true,
       argument:
         FALLBACK_REBUTTALS[
-          turns.filter((t) => t.speaker === "user").length %
-            FALLBACK_REBUTTALS.length
+        turns.filter((t) => t.speaker === "user").length %
+        FALLBACK_REBUTTALS.length
         ],
       tactic: "assumption-attack",
     });
