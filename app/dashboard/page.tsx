@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import UserBadge from '@/components/UserBadge';
-import LiveChatDrawer from '@/components/LiveChatDrawer';
 import { BarChart2, Award, Video, FileText, ArrowRight, Users, TrendingUp, Flame, Trophy, Medal } from 'lucide-react';
 
 interface SessionLog {
@@ -36,8 +35,8 @@ export default function DashboardPage() {
     fetch('/api/sessions').then((r) => (r.ok ? r.json() : null)).then((d) => setSessions(d?.sessions ?? [])).catch(() => {}).finally(() => setLoaded(true));
   }, []);
 
-  const firstName = user?.name?.split(' ')[0] || '';
-  const roleLabel = profile?.targetRole?.trim() || (user ? 'No target role set — add it in your Profile Hub' : 'Guest Mode · No sign-in required');
+  const firstName = user?.name?.split(' ')[0] || 'there';
+  const roleLabel = profile?.targetRole?.trim() || 'No target role set — add it in your Profile Hub';
   const total = sessions.length;
   const scored = sessions.filter((s) => typeof s.metrics?.technicalScore === 'number');
   const avg = (pick: (s: SessionLog) => number | undefined) => {
@@ -99,7 +98,7 @@ export default function DashboardPage() {
             Readiness <span className="text-orange-400 font-bold">{readiness !== null ? `${readiness}/100` : '—'}</span>
           </div>
           <h2 className="text-2xl md:text-3xl font-extrabold text-white mb-2">
-            {firstName ? `Good to see you, ${firstName}.` : 'Welcome to PrepAI.'}{total > 0 ? ' Your next drill is ready.' : ' Let\u2019s get you interview-ready.'}
+            Good to see you, {firstName}.{total > 0 ? ' Your next drill is ready.' : ' Let\u2019s get you interview-ready.'}
           </h2>
           <p className="text-slate-400 text-sm md:text-base max-w-2xl mb-6">
             {total > 0
@@ -275,10 +274,6 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
-      <LiveChatDrawer
-        mode="general"
-        context={`Target Role: ${profile?.targetRole || 'Not set'}\nCompleted Sessions: ${total}\nAvg Technical: ${avgTech ?? 'n/a'}, Avg Comms: ${avgComm ?? 'n/a'}, Avg Confidence: ${avgConf ?? 'n/a'}\nXP: ${profile?.xp ?? 0}, Streak: ${profile?.streak ?? 0}d`}
-      />
     </div>
   );
 }

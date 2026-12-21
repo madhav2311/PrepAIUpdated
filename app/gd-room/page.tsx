@@ -2,7 +2,6 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Users, Copy, Mic, MicOff, Send, PhoneOff, Loader2, LogIn, Plus, VolumeX, MessageSquare, X, ExternalLink, Trophy, Briefcase, MapPin, Flame } from 'lucide-react';
-import LiveChatDrawer from '@/components/LiveChatDrawer';
 
 // Live group discussion room with REAL friends:
 // create a room -> share the code -> everyone joins -> P2P voice mesh + chat.
@@ -274,8 +273,6 @@ export default function GDRoom() {
 
   useEffect(() => () => teardown(), []);
 
-  const liveChatContext = `Room Code: ${codeRef.current || 'lobby'}\nTopic: ${room?.topic || topic}\nParticipants: ${(room?.participants ?? []).map((p) => p.name).join(', ') || 'Setting up'}\nRecent Room Chat:\n${(room?.messages ?? []).slice(-8).map((m) => `${m.name}: ${m.text}`).join('\n')}`;
-
   // ---------- Lobby ----------
   if (view === 'lobby') {
     return (
@@ -331,7 +328,6 @@ export default function GDRoom() {
             Up to {MAX_PARTICIPANTS} participants · peer-to-peer voice · text chat built in.
           </p>
         </div>
-        <LiveChatDrawer mode="gd-room" context={liveChatContext} />
       </div>
     );
   }
@@ -561,7 +557,6 @@ export default function GDRoom() {
           </div>
         </div>
       )}
-      <LiveChatDrawer mode="gd-room" context={liveChatContext} />
     </div>
   );
 }

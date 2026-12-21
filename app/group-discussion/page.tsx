@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Users, Send, Mic, MicOff, Hand, Volume2, VolumeX, ArrowRight, Phone, PhoneOff, MessageSquare, Loader2, ClipboardCheck, CheckCircle2, TrendingUp, Target, Signal } from 'lucide-react';
 import { speak, stopSpeaking, loadVoices, preloadKokoro, unlockSpeech } from '@/lib/speech';
-import LiveChatDrawer from '@/components/LiveChatDrawer';
 import LiveCallStage from '@/components/LiveCallStage';
 
 interface Turn {
@@ -302,8 +301,6 @@ export default function TurnBasedGDPage() {
     recognition.start();
   };
 
-  const liveChatContext = `Topic: ${topic}\nPanelists: ${['Sara', 'Nikhil', 'Ananya', 'Rohan', 'Meera'].slice(0, participantCount - 1).join(', ')}\nRecent Discussion:\n${history.slice(-8).map((t) => `${t.speaker}: ${t.statement}`).join('\n')}`;
-
   if (step === 'setup') {
     return (
       <div className="min-h-screen aurora text-slate-100 p-8 flex items-center justify-center relative">
@@ -358,7 +355,6 @@ export default function TurnBasedGDPage() {
           </div>
           <p className="text-[10px] text-slate-500 text-center mt-3">Switch between Live Call and Text mode anytime inside the room.</p>
         </div>
-        <LiveChatDrawer mode="group-discussion" context={liveChatContext} />
       </div>
     );
   }
@@ -421,7 +417,6 @@ export default function TurnBasedGDPage() {
             </Link>
           </div>
         </div>
-        <LiveChatDrawer mode="group-discussion" context={liveChatContext} />
       </div>
     );
   }
@@ -464,7 +459,6 @@ export default function TurnBasedGDPage() {
             </button>
           }
         />
-        <LiveChatDrawer mode="group-discussion" context={liveChatContext} />
       </div>
     );
   }
@@ -642,7 +636,6 @@ export default function TurnBasedGDPage() {
         </div>
 
       </div>
-      <LiveChatDrawer mode="group-discussion" context={liveChatContext} />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/session";
 import { Room, makeCode, IRoom } from "@/models/Room";
 import { User } from "@/models/User";
 import { generateGeminiJson, SMART_MODELS } from "@/lib/gemini";
+import { computeMetricsFromUserText, pickScore } from "@/lib/metrics";
 
 // Friend-to-friend WebRTC call signaling.
 // Both peers exchange SDP offer/answer + ICE candidates through this API via
@@ -199,27 +200,19 @@ export async function POST(req: NextRequest) {
           Math.round((Date.now() - new Date(fresh.createdAt).getTime()) / 1000),
         );
 
-        // If call was super brief with no speech at all, avoid a confusing hallucinated score
-        if (!lines && durationSec < 12) {
-          verdict = {
-            overallScore: 50,
-            communicationScore: 50,
-            confidenceScore: 50,
-            summary:
-              "Quick call ended before any speech was captured. Start another call whenever you're ready to practice!",
-            strengths: "You connected and tested your call setup.",
-            improvements:
-              "Stay on the call a bit longer and make sure microphone access is enabled for live coaching.",
-          };
-        } else {
-          const prompt = `You are a warm, honest communication coach evaluating a peer-to-peer VOICE PRACTICE CALL between two students preparing for interviews.
+        const computed = computeMetricsFromUserText(
+          fresh.transcripts.map((t) => t.text),
+          "call",
+        );
+
+        const prompt = `You are a cool, warm, honest communication coach evaluating a peer-to-peer VOICE PRACTICE CALL between two students.
 The call lasted about ${Math.max(1, Math.round(durationSec / 60))} minute(s) (${durationSec} seconds).
 Each participant's speech was transcribed locally (their own microphone only), so each side may miss parts of what the other said.
 
 TRANSCRIPT (may be one-sided or partial):
 ${lines || "(No speech was captured — likely muted or mic permission off.)"}
 
-Evaluate the practice conversation on fluency, clarity, structure, confidence, content quality, and engagement. Speak naturally and encouragingly. Return JSON only (no markdown fences):
+Evaluate the practice conversation on fluency, clarity, structure, confidence, content quality, and engagement. Don't default to 60 — score honestly based on what they actually said! Speak naturally and encouragingly. Return JSON only (no markdown fences):
 {
   "overallScore": 0-100,
   "communicationScore": 0-100,
@@ -229,26 +222,29 @@ Evaluate the practice conversation on fluency, clarity, structure, confidence, c
   "improvements": "2-3 specific, actionable tips for next time"
 }`;
 
-          const { data: aiVerdict } = await generateGeminiJson<any>(prompt, {
-            models: SMART_MODELS,
-            maxOutputTokens: 700,
-            temperature: 0.7,
-            timeoutMs: 14000,
-          });
-          verdict = aiVerdict;
-          if (!verdict || typeof verdict.overallScore !== "number") {
-            verdict = {
-              overallScore: 60,
-              communicationScore: 60,
-              confidenceScore: 60,
-              summary:
-                "Practice call completed cleanly! The AI coach couldn't score it right now, so these are provisional scores.",
-              strengths: "You showed up and practiced live with a peer.",
-              improvements:
-                "Review what you discussed and tighten one concrete example for next time.",
+        const { data: aiVerdict } = await generateGeminiJson<any>(prompt, {
+          models: SMART_MODELS,
+          maxOutputTokens: 700,
+          temperature: 0.7,
+          timeoutMs: 14000,
+        });
+        verdict = aiVerdict
+          ? {
+              overallScore: pickScore(aiVerdict, ["overallScore", "overall_score"], computed.overallScore),
+              communicationScore: pickScore(aiVerdict, ["communicationScore", "communication_score"], computed.communicationScore),
+              confidenceScore: pickScore(aiVerdict, ["confidenceScore", "confidence_score"], computed.confidenceScore),
+              summary: aiVerdict.summary || computed.summary,
+              strengths: aiVerdict.strengths || computed.strengths,
+              improvements: aiVerdict.improvements || computed.improvements,
+            }
+          : {
+              overallScore: computed.overallScore,
+              communicationScore: computed.communicationScore,
+              confidenceScore: computed.confidenceScore,
+              summary: computed.summary,
+              strengths: computed.strengths,
+              improvements: computed.improvements,
             };
-          }
-        }
 
         await Room.updateOne({ _id: fresh._id }, { $set: { verdict } });
       }

@@ -11,9 +11,9 @@ export const FAST_MODELS = [
 ];
 
 export const SMART_MODELS = [
-  "gemini-4-hydrogen",
   "gemini-3.5-flash-lite",
   "gemini-flash-lite-latest",
+  "gemini-4-hydrogen",
   "gemini-3.1-flash-lite",
 ];
 

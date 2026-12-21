@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/session";
 import { generateGeminiJson, FAST_MODELS, SMART_MODELS } from "@/lib/gemini";
+import { computeMetricsFromUserText, pickScore } from "@/lib/metrics";
 
 const MAX_QUESTIONS = 7;
 
@@ -12,19 +13,19 @@ const DIFFICULTY_LADDER: Record<string, string[]> = {
 
 const FALLBACK_QUESTIONS: Record<string, string[]> = {
   easy: [
-    "Tell me a bit about yourself and what kind of problems excite you most right now.",
-    "What project have you built recently that you still think about?",
-    "Walk me through the tools you reach for first when starting something new.",
+    "Hey! Doing great — how about you? Whenever you're ready, tell me a bit about yourself and what you enjoy building.",
+    "Cool! What's a project you worked on recently that you actually had fun building?",
+    "What tech or tools feel like second nature to you right now?",
   ],
   medium: [
-    "Pick your proudest project — what was the trickiest technical trade-off you had to make?",
-    "If traffic to your main app suddenly jumped 10x tomorrow, what breaks first and how do you tackle it?",
-    "Tell me about a tough bug that fooled you for a while. How did you finally track it down?",
+    "Nice! Walk me through one tricky trade-off you ran into in a project you're proud of.",
+    "Say your favorite app suddenly got 10x the traffic tomorrow — what breaks first?",
+    "Tell me about a sneaky bug that gave you a headache and how you finally cracked it.",
   ],
   hard: [
-    "Walk me through designing a real-time collaborative system for millions of daily users — where are the hardest edges?",
-    "Imagine your service starts dropping 0.1% of requests only during peak traffic with no clear stack trace. How do you hunt it down?",
-    "How would you move a busy production service to a brand new data model without taking it offline?",
+    "How would you design a real-time chat/call app for a few million users without letting latency explode?",
+    "Your service randomly drops 0.1% of requests only at peak load with zero obvious logs — how do you hunt it down?",
+    "If you had to migrate a live database to a totally new schema with zero downtime, how would you play it?",
   ],
 };
 
@@ -75,26 +76,34 @@ export async function POST(req: NextRequest) {
         : "";
 
     // ---- Final evaluation report ----
-    // Real interview mode wraps up after MAX_QUESTIONS; Friendly mode is open-ended
-    // so users can chat naturally as long as they like until clicking End Call.
     if (forceReport || (!isFriendly && idx >= MAX_QUESTIONS)) {
-      const transcript = (
-        Array.isArray(conversationHistory) ? conversationHistory : []
-      )
+      const historyArr = Array.isArray(conversationHistory)
+        ? conversationHistory
+        : [];
+      const userLines = historyArr
+        .filter((m: any) => m.role !== "interviewer")
+        .map((m: any) => String(m.text || ""));
+      const computed = computeMetricsFromUserText(userLines, isFriendly ? "call" : "interview");
+
+      const transcript = historyArr
         .map(
           (m: any) =>
             `${m.role === "interviewer" ? "Interviewer" : "Candidate"}: ${m.text}`,
         )
         .join("\n");
 
-      const reportPrompt = `You are a thoughtful, perceptive senior engineer wrapping up a mock interview with ${userName}.
+      const reportPrompt = `You are a cool, honest, encouraging senior engineer wrapping up a ${isFriendly ? "friendly chat/practice session" : "mock interview"} with ${userName}.
 Target Role / JD: ${jdContext || role || "Software Engineer"}
 Resume Summary: ${resumeContext || "General developer background"}${skillBlock}${pastBlock}
 
 FULL TRANSCRIPT:
 ${transcript || "(No transcript recorded)"}
 
-Write a ${isFriendly ? "warm, encouraging, honest mentor-style" : "fair, insightful, genuinely human"} evaluation based ONLY on what the candidate actually said. Speak directly to them ("you"), not like a cold rubric sheet.
+Score based on what they ACTUALLY said — do NOT default to 65! Give realistic, varied scores reflecting their real effort:
+- If they only said a quick greeting or 1-2 short lines, score fairly low on technical (20-45) and moderate on communication (40-65).
+- If they communicated warmly and naturally across multiple turns, reward communication & confidence generously (70-92).
+- If they gave solid technical answers, examples, or trade-offs, reward technical (72-95).
+Speak directly to them ("you"), chill and genuinely helpful.
 
 Return strictly JSON (no markdown fences):
 {
@@ -102,12 +111,12 @@ Return strictly JSON (no markdown fences):
   "technicalScore": 0-100,
   "communicationScore": 0-100,
   "confidenceScore": 0-100,
-  "summary": "2-3 natural, conversational sentences giving your real takeaway",
-  "progress": "1-2 sentences comparing today against their past sessions (or welcoming them to their baseline if this is the first)",
-  "strengths": "2-3 specific things they actually nailed",
-  "improvements": "2-3 concrete, practical things to try next time",
+  "summary": "2-3 natural, friendly sentences giving your real takeaway",
+  "progress": "1-2 sentences comparing today against past sessions (or welcoming them to their first logged session)",
+  "strengths": "2 specific things they did well",
+  "improvements": "2 concrete, practical things to try next time",
   "questionFeedback": [
-    { "question": "short summary of question", "feedback": "specific, candid one-liner about their answer" }
+    { "question": "short summary of question", "feedback": "friendly, candid one-liner about their reply" }
   ]
 }`;
 
@@ -118,25 +127,54 @@ Return strictly JSON (no markdown fences):
         timeoutMs: 14000,
       });
 
-      const report =
-        data && typeof data.overallScore === "number"
-          ? data
-          : {
-              overallScore: 65,
-              technicalScore: 65,
-              communicationScore: 68,
-              confidenceScore: 64,
-              summary:
-                "Nice run completing the interview! I couldn't reach the full evaluator just now, so these scores are a quick baseline.",
-              progress:
-                Array.isArray(pastSessions) && pastSessions.length > 0
-                  ? "We'll compare your next session closely once scoring reconnects."
-                  : "First session logged — your baseline is ready.",
-              strengths: "You stayed engaged and worked through the conversation.",
-              improvements:
-                "Try tightening answers with one concrete metric or trade-off per example.",
-              questionFeedback: [],
-            };
+      const report = data
+        ? {
+            overallScore: pickScore(
+              data,
+              ["overallScore", "overall_score", "overall"],
+              computed.overallScore,
+            ),
+            technicalScore: pickScore(
+              data,
+              ["technicalScore", "technical_score", "technical"],
+              computed.technicalScore,
+            ),
+            communicationScore: pickScore(
+              data,
+              ["communicationScore", "communication_score", "communication"],
+              computed.communicationScore,
+            ),
+            confidenceScore: pickScore(
+              data,
+              ["confidenceScore", "confidence_score", "confidence"],
+              computed.confidenceScore,
+            ),
+            summary: data.summary || computed.summary,
+            progress:
+              data.progress ||
+              (Array.isArray(pastSessions) && pastSessions.length > 0
+                ? "Nice job staying consistent — keep comparing your scores as you practice!"
+                : "First session logged — your baseline is set!"),
+            strengths: data.strengths || computed.strengths,
+            improvements: data.improvements || computed.improvements,
+            questionFeedback: Array.isArray(data.questionFeedback)
+              ? data.questionFeedback
+              : [],
+          }
+        : {
+            overallScore: computed.overallScore,
+            technicalScore: computed.technicalScore,
+            communicationScore: computed.communicationScore,
+            confidenceScore: computed.confidenceScore,
+            summary: computed.summary,
+            progress:
+              Array.isArray(pastSessions) && pastSessions.length > 0
+                ? "Calculated from your live transcript — keep climbing!"
+                : "First session logged — calculated directly from your conversation!",
+            strengths: computed.strengths,
+            improvements: computed.improvements,
+            questionFeedback: [],
+          };
 
       return NextResponse.json({ success: true, finished: true, report });
     }
@@ -146,34 +184,34 @@ Return strictly JSON (no markdown fences):
 
     const askedBlock =
       askedList.length > 0
-        ? `\nAlready asked (do NOT repeat or lightly rephrase):\n${askedList.map((q, i) => `${i + 1}. ${q}`).join("\n")}`
+        ? `\nAlready asked (avoid repeating verbatim):\n${askedList.map((q, i) => `${i + 1}. ${q}`).join("\n")}`
         : "";
 
     const levelGuidance: Record<string, string> = {
-      easy: "Keep this easy and conversational — genuine warm-up curiosity about their background, projects they loved, or motivations. Do NOT grill them on obscure theory or heavy system design yet.",
+      easy: "Keep it light, easy, and genuinely curious — background, stuff they enjoyed building, or vibes. Zero grilling.",
       medium:
-        "Go one layer deeper: ask about a real decision from their project, a practical design/debugging moment, or a behavioral reflection tied to their role.",
-      hard: "Challenge them thoughtfully like a senior peer: scalability, trade-offs under pressure, edge cases, or tricky engineering judgment — still grounded in their real context.",
+        "Go one notch deeper when appropriate: a fun project decision, practical debugging story, or trade-off tied to what they actually built.",
+      hard: "Explore tougher scaling, trade-offs, or edge-case puzzles like a cool senior teammate brainstorming on a whiteboard — never intimidating.",
     };
 
     const personaStyle = isFriendly
-      ? `You're like a chill, smart, genuinely warm friend and senior mentor hanging out over coffee — totally natural, relaxed, witty, and human. In Friendly Mode, the user can talk completely normally with you: casual chat, off-topic questions, jokes, nerves, asking for explanations or hints, or practicing interview answers — roll with EVERYTHING naturally! Never lecture them about staying on topic or sound like a strict interviewer.`
-      : `You're a seasoned, approachable human interviewer at a top tech company — sharp and attentive, never cold or robotic. Acknowledge what they just said naturally like a real person listening closely.`;
+      ? `You're like a super chill, warm, funny, smart best friend who happens to be a great engineer — totally normal human vibes! Talk the way real friends talk over coffee: casual, encouraging, playful, zero stiffness, zero lecturing. If they say "how are you", "what's up", crack a joke, vent, chat about life/movies/college, or ask anything random, just roll with it and reply in a cool, natural way!`
+      : `You're a genuinely cool, laid-back, friendly senior engineer doing a conversational interview — NOT a stiff corporate robot! Be warm, human, and approachable. If they say "how are you", "hey buddy", crack a light joke, or make small talk, answer warmly and coolly first (e.g. "Doing awesome, thanks for asking! How's your day going?") before smoothly drifting back to the conversation — never scold them for being friendly! Only stay calm and firm if someone is genuinely abusive.`;
 
     const openingNote = isFriendly
       ? idx === 0
-        ? `This is the start of a relaxed, friendly chat with ${userName.split(" ")[0] || "your buddy"}! Say hi warmly like a friend, keep zero pressure, and ask something easy and conversational (what's on their mind, how prep is going, or if they want to warm up with a casual question).`
-        : `This is an open, normal friendly conversation (turn ${idx + 1}). Just respond naturally to whatever they just said! If they're chatting casually or asking an off-topic question, answer it genuinely like a friend (no scolding or forcing back to an interview!). If they ask for a hint, explanation, or feedback, give it clearly and warmly. If it feels natural, end with a light follow-up or ask if they want to try a practice question — never force one if they're just talking.`
+        ? `Kick off a chill, normal friendly chat with ${userName.split(" ")[0] || "your buddy"}! Say hey warmly like a friend, keep it super relaxed, and ask how they're doing or what they feel like chatting about today.`
+        : `Open, relaxed friendly chat (turn ${idx + 1}). Respond genuinely and naturally to whatever they just said! Casual banter, "how are you?", jokes, off-topic stuff, hints, explanations — all totally welcome. Only drop in a practice question if it fits naturally or they want one.`
       : idx === 0
-        ? `This is the VERY FIRST turn of the interview! Greet ${userName.split(" ")[0] || "them"} warmly and naturally (no stiff script!), briefly reference the role or something interesting from their resume if provided, and open with an easy, inviting conversation-starter question.`
-        : `This is turn ${idx + 1} of ${MAX_QUESTIONS}. React directly and authentically to what the candidate just said — if they made a sharp point, build on it; if they made small talk, answer warmly and smoothly steer back; if they drifted off-topic or got rude, respond calmly, firmly, and naturally in your own words (never a canned script!) and guide them back. Then flow naturally into ONE clear question.`;
+        ? `First turn! Greet ${userName.split(" ")[0] || "them"} warmly like a cool human teammate (no stiff script!), ask how they're doing or briefly mention the role, and invite them to share a bit about themselves.`
+        : `Turn ${idx + 1} of ${MAX_QUESTIONS}. React directly and warmly like a real human listening closely. Answer greetings/small talk naturally and coolly ("Doing great, appreciate you asking!"), appreciate good points genuinely, and smoothly ask ONE relaxed follow-up question when it fits.`;
 
     const depthLine = isFriendly
-      ? `Keep the conversation natural and pressure-free (only ramp toward ${currentLevel.toUpperCase()} technical depth if the user wants interview practice).`
-      : `Target depth: ${currentLevel.toUpperCase()} — ${levelGuidance[currentLevel]}`;
+      ? `Keep it completely natural and chill — only go toward ${currentLevel.toUpperCase()} tech depth if they want to practice.`
+      : `Target depth when asking tech questions: ${currentLevel.toUpperCase()} — ${levelGuidance[currentLevel]}`;
 
     const prompt = `${personaStyle}
-You are running a live spoken voice conversation, so write how a real human SPEAKS: natural rhythm, contractions, varied sentence length, 2-4 concise sentences total. No bullet lists, no markdown, no robotic phrasing like "Thank you for your response. Moving on to question number...".
+You are speaking out loud in a live conversation, so write like a real human talks: natural rhythm, contractions, warm tone, 2-4 crisp sentences. No markdown, no bullet lists, no robotic templates like "Thank you for your response. Let us proceed."
 
 Candidate Name: ${userName}
 Target Role / JD: ${jdContext || role || "Software Engineer"}
@@ -185,12 +223,12 @@ ${JSON.stringify((Array.isArray(conversationHistory) ? conversationHistory : [])
 Candidate's latest message: "${userResponse ?? ""}"
 ${openingNote}
 ${depthLine}${askedBlock}
-${expressive ? 'Optionally weave in at most 1 subtle spoken cue like [pause] or [laughs] only when it genuinely fits.' : ""}
+${expressive ? 'Optionally add at most 1 subtle spoken cue like [pause] or [laughs] only when it genuinely fits.' : ""}
 
 Return strictly JSON (no markdown fences):
 {
-  "evaluation": "Brief, natural 1-line internal note on how their last reply landed",
-  "nextQuestion": "Your complete spoken reply: genuine reaction + natural transition + next question",
+  "evaluation": "Brief, friendly 1-line internal note on how their last reply landed",
+  "nextQuestion": "Your complete natural spoken reply",
   "currentLevel": "${currentLevel}",
   "repeatQuestion": false,
   "isConductIssue": false
@@ -199,21 +237,28 @@ Return strictly JSON (no markdown fences):
     const { data } = await generateGeminiJson<any>(prompt, {
       models: FAST_MODELS,
       maxOutputTokens: 500,
-      temperature: 0.9,
+      temperature: 0.95,
       timeoutMs: 10000,
     });
 
     let nextQuestion = data?.nextQuestion?.trim() || "";
     let evaluation = data?.evaluation || "";
-    let repeatQuestion = Boolean(data?.repeatQuestion);
-    let isConductIssue = Boolean(data?.isConductIssue);
+    const repeatQuestion = Boolean(data?.repeatQuestion);
+    const isConductIssue = Boolean(data?.isConductIssue);
 
+    // Cool human fallback if the API briefly hiccups
     if (!nextQuestion) {
-      nextQuestion =
-        FALLBACK_QUESTIONS[currentLevel][
-          idx % FALLBACK_QUESTIONS[currentLevel].length
-        ];
-      evaluation = "Continuing naturally.";
+      const lower = String(userResponse || "").toLowerCase();
+      if (/\b(how are you|how r u|how's it going|what's up|wassup|sup|hey|hi|hello)\b/.test(lower)) {
+        nextQuestion =
+          "Doing awesome, thanks for asking! How's your day going? Whenever you're down, tell me what you've been working on lately or what you want to chat about!";
+      } else {
+        nextQuestion =
+          FALLBACK_QUESTIONS[currentLevel][
+            idx % FALLBACK_QUESTIONS[currentLevel].length
+          ];
+      }
+      evaluation = "Keeping the vibe natural.";
     }
 
     return NextResponse.json({

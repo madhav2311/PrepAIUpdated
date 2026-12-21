@@ -4,7 +4,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Users, UserPlus, Loader2, Check, X, Trash2, Send, Flame, Trophy, Sparkles } from 'lucide-react';
 import FriendCall from '@/components/FriendCall';
-import LiveChatDrawer from '@/components/LiveChatDrawer';
 
 interface FriendUser {
   id: string;
@@ -275,10 +274,6 @@ export default function FriendsPage() {
           </div>
         )}
       </div>
-      <LiveChatDrawer
-        mode="friends"
-        context={`Friends count: ${friends.length}\nFriend names: ${friends.map((f) => f.name).join(', ') || 'none yet'}`}
-      />
     </div>
   );
 }

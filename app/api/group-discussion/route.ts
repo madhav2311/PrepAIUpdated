@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { generateGeminiJson, FAST_MODELS } from "@/lib/gemini";
+import { computeMetricsFromUserText, pickScore } from "@/lib/metrics";
 
 const PERSONAS: Record<string, { gender: string; brief: string }> = {
   Sara: {
@@ -91,8 +92,10 @@ function fallback(
 
 export async function POST(req: NextRequest) {
   try {
-    const me = await getSessionUser(req).catch(() => null);
-    const userName = me?.name || "Guest";
+    const me = await getSessionUser(req);
+    if (!me) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
     const {
       action,
@@ -115,7 +118,7 @@ export async function POST(req: NextRequest) {
 
       const reportPrompt = `You are a supportive, sharp communication coach evaluating a live Group Discussion session.
 Topic: ${topic || "Group Discussion"}
-Candidate: ${userName}
+Candidate: ${me.name}
 
 TRANSCRIPT:
 ${transcript || "(No transcript recorded)"}
@@ -131,6 +134,11 @@ Score the candidate honestly and encouragingly based on participation, clarity, 
   "improvements": "2-3 practical tips for their next GD"
 }`;
 
+      const userLines = safeHistory
+        .filter((t) => t.speaker === "You" || t.speaker === "User")
+        .map((t) => t.statement);
+      const computed = computeMetricsFromUserText(userLines, "group-discussion");
+
       const { data: aiReport } = await generateGeminiJson<any>(reportPrompt, {
         models: FAST_MODELS,
         maxOutputTokens: 700,
@@ -138,20 +146,25 @@ Score the candidate honestly and encouragingly based on participation, clarity, 
         timeoutMs: 12000,
       });
 
-      const report =
-        aiReport && typeof aiReport.overallScore === "number"
-          ? aiReport
-          : {
-              overallScore: 68,
-              technicalScore: 66,
-              communicationScore: 70,
-              confidenceScore: 68,
-              summary:
-                "Solid group discussion session! I couldn't pull the full AI scorecard just now, so these are baseline scores.",
-              strengths: "You stepped in and practiced live group discussion flow.",
-              improvements:
-                "Anchor each point with one concrete example and reference the previous speaker by name.",
-            };
+      const report = aiReport
+        ? {
+            overallScore: pickScore(aiReport, ["overallScore", "overall_score"], computed.overallScore),
+            technicalScore: pickScore(aiReport, ["technicalScore", "technical_score"], computed.technicalScore),
+            communicationScore: pickScore(aiReport, ["communicationScore", "communication_score"], computed.communicationScore),
+            confidenceScore: pickScore(aiReport, ["confidenceScore", "confidence_score"], computed.confidenceScore),
+            summary: aiReport.summary || computed.summary,
+            strengths: aiReport.strengths || computed.strengths,
+            improvements: aiReport.improvements || computed.improvements,
+          }
+        : {
+            overallScore: computed.overallScore,
+            technicalScore: computed.technicalScore,
+            communicationScore: computed.communicationScore,
+            confidenceScore: computed.confidenceScore,
+            summary: computed.summary,
+            strengths: computed.strengths,
+            improvements: computed.improvements,
+          };
 
       return NextResponse.json({ success: true, report });
     }
@@ -189,10 +202,11 @@ Score the candidate honestly and encouragingly based on participation, clarity, 
       )
       .join("\n");
 
-    const prompt = `You are directing a lively, natural, human-feeling group discussion in PrepAI (like smart friends/peers debating live, powered by Gemini — NEVER stiff, scripted, or robotic!).
+const prompt = `You are directing a super chill, lively, natural group discussion in PrepAI (like smart college friends debating over coffee, NEVER stiff or robotic!).
+If the user says "how are you", jokes around, or chats casually, have the speaker respond warmly and coolly like a normal friend first before keeping the conversation rolling!
 
 Participants (${participantCount} total):
-- Human User: ${userName}
+- Human User: ${me.name}
 - AI Panelists:
 ${panelists.map((name) => `- ${PERSONAS[name].brief}`).join("\n")}
 

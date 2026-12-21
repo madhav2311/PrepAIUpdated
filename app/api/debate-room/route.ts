@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/session";
 import { Room, makeCode, IRoom } from "@/models/Room";
 import { User } from "@/models/User";
 import { generateGeminiJson, SMART_MODELS } from "@/lib/gemini";
+import { computeMetricsFromUserText, pickScore } from "@/lib/metrics";
 
 function serialize(room: IRoom, meId: string) {
   return {
@@ -171,21 +172,40 @@ Judge on: argument quality, evidence, logical consistency, rebuttal handling, pe
   "hostStrengths": "1-2 specific strengths of ${hostName}",
   "guestStrengths": "1-2 specific strengths of ${guestName}"
 }`;
+      const hostMetrics = computeMetricsFromUserText(
+        room.turns.filter((t) => t.speaker === "host").map((t) => t.text),
+        "debate",
+      );
+      const guestMetrics = computeMetricsFromUserText(
+        room.turns.filter((t) => t.speaker === "guest").map((t) => t.text),
+        "debate",
+      );
+
       const { data: aiVerdict } = await generateGeminiJson<any>(prompt, {
         models: SMART_MODELS,
         maxOutputTokens: 700,
         temperature: 0.7,
         timeoutMs: 14000,
       });
-      let verdict: any = aiVerdict;
+      let verdict: any = aiVerdict
+        ? {
+            winner: aiVerdict.winner,
+            hostScore: pickScore(aiVerdict, ["hostScore", "host_score"], hostMetrics.overallScore),
+            guestScore: pickScore(aiVerdict, ["guestScore", "guest_score"], guestMetrics.overallScore),
+            summary: aiVerdict.summary || "Great live debate between you two!",
+            hostStrengths: aiVerdict.hostStrengths || hostMetrics.strengths,
+            guestStrengths: aiVerdict.guestStrengths || guestMetrics.strengths,
+          }
+        : null;
       if (!verdict?.winner) {
+        const diffScore = hostMetrics.overallScore - guestMetrics.overallScore;
         verdict = {
-          winner: "tie",
-          hostScore: 50,
-          guestScore: 50,
-          summary: "The debate was closely contested.",
-          hostStrengths: "Held the position and responded to pushback.",
-          guestStrengths: "Held the position and responded to pushback.",
+          winner: Math.abs(diffScore) <= 3 ? "tie" : diffScore > 0 ? "host" : "guest",
+          hostScore: hostMetrics.overallScore,
+          guestScore: guestMetrics.overallScore,
+          summary: "Fun, lively debate! Scores were calculated directly from both speakers' arguments.",
+          hostStrengths: hostMetrics.strengths,
+          guestStrengths: guestMetrics.strengths,
         };
       }
       room.verdict = { ...verdict, hostName, guestName };

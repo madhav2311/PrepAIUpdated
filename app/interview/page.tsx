@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { ArrowLeft, Sparkles, Mic, MicOff, Send, Volume2, VolumeX, SkipForward, FileText, Briefcase, UserRound, GraduationCap, Gauge, Signal, ClipboardCheck, CheckCircle2, TrendingUp, Target, HeartHandshake, History, Phone, MessageSquare, Loader2 } from 'lucide-react';
 import { speak, stopSpeaking, loadVoices, preloadKokoro, kokoroReady, unlockSpeech } from '@/lib/speech';
 import { SpeechRecognizer } from '@/lib/asr';
-import LiveChatDrawer from '@/components/LiveChatDrawer';
 import LiveCallStage from '@/components/LiveCallStage';
+import { computeMetricsFromUserText } from '@/lib/metrics';
 
 const ROLE_PRESETS: { label: string; jd: string }[] = [
   { label: 'Frontend Engineer', jd: 'Frontend Engineer — React, Next.js, TypeScript, performance optimization, accessibility, component architecture.' },
@@ -342,15 +342,19 @@ export default function InterviewRoomPage() {
     } catch { }
 
     if (!finalReport) {
+      const computed = computeMetricsFromUserText(
+        finalMessages.filter((m) => m.role !== 'interviewer').map((m) => m.text),
+        style === 'friendly' ? 'call' : 'interview',
+      );
       finalReport = {
-        overallScore: 60,
-        technicalScore: 60,
-        communicationScore: 62,
-        confidenceScore: 60,
-        summary: 'Call ended cleanly. I could not generate a full AI scorecard right now, so these are provisional scores.',
-        progress: pastSessions.length > 0 ? 'We will compare your next session closely once scoring reconnects.' : 'First session logged — baseline ready.',
-        strengths: 'You practiced live and ended the session cleanly.',
-        improvements: 'Try completing a couple more questions next time for deeper feedback.',
+        overallScore: computed.overallScore,
+        technicalScore: computed.technicalScore,
+        communicationScore: computed.communicationScore,
+        confidenceScore: computed.confidenceScore,
+        summary: computed.summary,
+        progress: pastSessions.length > 0 ? 'Calculated from your live conversation — keep climbing!' : 'First session logged — baseline calculated from your conversation!',
+        strengths: computed.strengths,
+        improvements: computed.improvements,
         questionFeedback: [],
       };
     }
@@ -459,15 +463,6 @@ export default function InterviewRoomPage() {
       if (!endingRef.current) setLoading(false);
     }
   };
-
-  const liveChatContext = React.useMemo(() => {
-    const ctx = resolveContext();
-    const recent = messages
-      .slice(-6)
-      .map((m) => `${m.role === 'interviewer' ? 'Interviewer' : 'You'}: ${m.text}`)
-      .join('\n');
-    return `Step: ${step}\nStyle: ${style}\nDifficulty: ${difficulty}\nTarget JD: ${ctx.jd.slice(0, 600)}\n${recent ? `Recent Transcript:\n${recent}` : ''}`;
-  }, [step, style, difficulty, messages, mode, selectedRole, jd, resume, skills, profile]);
 
   if (step === 'setup') {
     return (
@@ -726,7 +721,6 @@ export default function InterviewRoomPage() {
             <p className="text-[10px] text-slate-500 text-center">You can switch between Live Call and Text mode anytime during the interview.</p>
           </form>
         </div>
-        <LiveChatDrawer mode="interview" context={liveChatContext} />
       </div>
     );
   }
@@ -805,7 +799,6 @@ export default function InterviewRoomPage() {
             </Link>
           </div>
         </div>
-        <LiveChatDrawer mode="interview" context={`${liveChatContext}\nReport Summary: ${report.summary ?? ''}`} />
       </div>
     );
   }
@@ -855,7 +848,6 @@ export default function InterviewRoomPage() {
             </button>
           }
         />
-        <LiveChatDrawer mode="interview" context={liveChatContext} />
       </div>
     );
   }
@@ -1018,7 +1010,6 @@ export default function InterviewRoomPage() {
           </div>
         </div>
       </div>
-      <LiveChatDrawer mode="interview" context={liveChatContext} />
     </div>
   );
 }
