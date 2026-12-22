@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { generateGeminiJson, FAST_MODELS } from "@/lib/gemini";
-import { computeMetricsFromUserText, pickScore } from "@/lib/metrics";
+import {
+  computeMetricsFromUserText,
+  pickScore,
+  STRICT_RUBRIC_PROMPT,
+  enforceStrictCeiling,
+} from "@/lib/metrics";
 
 const PERSONAS: Record<string, { gender: string; brief: string }> = {
   Sara: {
@@ -124,7 +129,9 @@ Candidate: ${userName}
 TRANSCRIPT:
 ${transcript || "(No transcript recorded)"}
 
-Score the candidate honestly and encouragingly based on participation, clarity, structure, listening, and argument strength. Speak directly to them ("you"). Return JSON only (no markdown fences):
+Score the candidate rigorously on participation, clarity, structure, listening, and argument strength.
+${STRICT_RUBRIC_PROMPT}
+Speak directly to them ("you") — be candid and honest. Return JSON only (no markdown fences):
 {
   "overallScore": 0-100,
   "technicalScore": 0-100,
@@ -149,10 +156,10 @@ Score the candidate honestly and encouragingly based on participation, clarity, 
 
       const report = aiReport
         ? {
-          overallScore: pickScore(aiReport, ["overallScore", "overall_score"], computed.overallScore),
-          technicalScore: pickScore(aiReport, ["technicalScore", "technical_score"], computed.technicalScore),
-          communicationScore: pickScore(aiReport, ["communicationScore", "communication_score"], computed.communicationScore),
-          confidenceScore: pickScore(aiReport, ["confidenceScore", "confidence_score"], computed.confidenceScore),
+          overallScore: enforceStrictCeiling(pickScore(aiReport, ["overallScore", "overall_score"], computed.overallScore), computed),
+          technicalScore: enforceStrictCeiling(pickScore(aiReport, ["technicalScore", "technical_score"], computed.technicalScore), computed),
+          communicationScore: enforceStrictCeiling(pickScore(aiReport, ["communicationScore", "communication_score"], computed.communicationScore), computed),
+          confidenceScore: enforceStrictCeiling(pickScore(aiReport, ["confidenceScore", "confidence_score"], computed.confidenceScore), computed),
           summary: aiReport.summary || computed.summary,
           strengths: aiReport.strengths || computed.strengths,
           improvements: aiReport.improvements || computed.improvements,

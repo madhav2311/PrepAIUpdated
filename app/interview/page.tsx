@@ -6,6 +6,7 @@ import { ArrowLeft, Sparkles, Mic, MicOff, Send, Volume2, VolumeX, SkipForward, 
 import { speak, stopSpeaking, loadVoices, preloadKokoro, kokoroReady, unlockSpeech } from '@/lib/speech';
 import { SpeechRecognizer, mergeSpokenText } from '@/lib/asr';
 import LiveCallStage from '@/components/LiveCallStage';
+import SessionGuard from '@/components/SessionGuard';
 import { computeMetricsFromUserText } from '@/lib/metrics';
 
 const ROLE_PRESETS: { label: string; jd: string }[] = [
@@ -843,6 +844,7 @@ export default function InterviewRoomPage() {
     const latestQ = messages.filter((m) => m.role === 'interviewer').slice(-1)[0]?.text || '';
     return (
       <div className="min-h-screen aurora text-slate-100 p-4 md:p-6 font-sans relative">
+        <SessionGuard active={step === 'interview' && !report && !ending} onEndSession={endInterview} label="interview" />
         <LiveCallStage
           partnerName={style === 'friendly' ? 'Friendly Coach' : 'AI Interviewer'}
           subtitle={
@@ -889,9 +891,10 @@ export default function InterviewRoomPage() {
 
   return (
     <div className="min-h-screen aurora text-slate-100 p-6 md:p-8 font-sans relative">
+      <SessionGuard active={step === 'interview' && !report && !ending} onEndSession={endInterview} label="interview" />
       <div className="relative z-10 flex items-center justify-between mb-6 pb-4 border-b border-slate-900 flex-wrap gap-3">
         <div className="flex items-center gap-4">
-          <button onClick={() => { stopAllMedia(); setStep('setup'); }} className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white transition">
+          <button type="button" onClick={() => window.history.back()} title="End or continue session" className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white transition">
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>

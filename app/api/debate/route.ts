@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/session";
 import { generateGeminiJson, FAST_MODELS, SMART_MODELS } from "@/lib/gemini";
-import { computeMetricsFromUserText, pickScore } from "@/lib/metrics";
+import {
+  computeMetricsFromUserText,
+  pickScore,
+  STRICT_RUBRIC_PROMPT,
+  enforceStrictCeiling,
+} from "@/lib/metrics";
 
 interface DebateTurn {
   speaker: "user" | "opponent";
@@ -47,7 +52,7 @@ export async function POST(req: NextRequest) {
         .map((t: DebateTurn) => `${t.speaker === "user" ? "User" : "Riya"}: ${t.text}`)
         .join("\n");
 
-      const prompt = `You are a sharp, fair, human debate judge evaluating a lively 1-on-1 voice debate.
+      const prompt = `You are a tough, rigorous debate judge evaluating a 1-on-1 voice debate.
 
 TOPIC: ${topic}
 User argued: ${userSide}
@@ -56,7 +61,9 @@ Riya argued: ${opponentSide}
 TRANSCRIPT:
 ${transcript || "(Very short debate)"}
 
-Judge fairly on clarity, reasoning, evidence, responsiveness to pushback, and persuasiveness. Speak naturally — no robotic filler. Return JSON only:
+Judge rigorously on clarity, logical rigor, evidence, rebuttal handling, and persuasiveness.
+${STRICT_RUBRIC_PROMPT}
+Return JSON only:
 {
   "winner": "user" | "opponent" | "tie",
   "userScore": 0-100,
@@ -80,11 +87,15 @@ Judge fairly on clarity, reasoning, evidence, responsiveness to pushback, and pe
       });
 
       if (data && data.winner) {
+        const strictUser = enforceStrictCeiling(
+          pickScore(data, ["userScore", "user_score"], computed.overallScore),
+          computed,
+        );
         return NextResponse.json({
           success: true,
-          winner: data.winner,
-          userScore: pickScore(data, ["userScore", "user_score"], computed.overallScore),
-          opponentScore: pickScore(data, ["opponentScore", "opponent_score"], Math.max(40, Math.min(92, computed.overallScore + (data.winner === "opponent" ? 8 : -6)))),
+          winner: strictUser < 45 ? "opponent" : data.winner,
+          userScore: strictUser,
+          opponentScore: pickScore(data, ["opponentScore", "opponent_score"], Math.max(45, Math.min(92, strictUser + (data.winner === "opponent" ? 10 : -5)))),
           summary: data.summary || computed.summary,
           userStrengths: data.userStrengths || computed.strengths,
           userImprovements: data.userImprovements || computed.improvements,

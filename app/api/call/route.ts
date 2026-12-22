@@ -4,7 +4,12 @@ import { getSessionUser } from "@/lib/session";
 import { Room, makeCode, IRoom } from "@/models/Room";
 import { User } from "@/models/User";
 import { generateGeminiJson, SMART_MODELS } from "@/lib/gemini";
-import { computeMetricsFromUserText, pickScore } from "@/lib/metrics";
+import {
+  computeMetricsFromUserText,
+  pickScore,
+  STRICT_RUBRIC_PROMPT,
+  enforceStrictCeiling,
+} from "@/lib/metrics";
 
 // Friend-to-friend WebRTC call signaling.
 // Both peers exchange SDP offer/answer + ICE candidates through this API via
@@ -212,7 +217,9 @@ Each participant's speech was transcribed locally (their own microphone only), s
 TRANSCRIPT (may be one-sided or partial):
 ${lines || "(No speech was captured — likely muted or mic permission off.)"}
 
-Evaluate the practice conversation on fluency, clarity, structure, confidence, content quality, and engagement. Don't default to 60 — score honestly based on what they actually said! Speak naturally and encouragingly. Return JSON only (no markdown fences):
+Evaluate the practice conversation rigorously on fluency, clarity, structure, confidence, content quality, and engagement.
+${STRICT_RUBRIC_PROMPT}
+Return JSON only (no markdown fences):
 {
   "overallScore": 0-100,
   "communicationScore": 0-100,
@@ -230,9 +237,9 @@ Evaluate the practice conversation on fluency, clarity, structure, confidence, c
         });
         verdict = aiVerdict
           ? {
-              overallScore: pickScore(aiVerdict, ["overallScore", "overall_score"], computed.overallScore),
-              communicationScore: pickScore(aiVerdict, ["communicationScore", "communication_score"], computed.communicationScore),
-              confidenceScore: pickScore(aiVerdict, ["confidenceScore", "confidence_score"], computed.confidenceScore),
+              overallScore: enforceStrictCeiling(pickScore(aiVerdict, ["overallScore", "overall_score"], computed.overallScore), computed),
+              communicationScore: enforceStrictCeiling(pickScore(aiVerdict, ["communicationScore", "communication_score"], computed.communicationScore), computed),
+              confidenceScore: enforceStrictCeiling(pickScore(aiVerdict, ["confidenceScore", "confidence_score"], computed.confidenceScore), computed),
               summary: aiVerdict.summary || computed.summary,
               strengths: aiVerdict.strengths || computed.strengths,
               improvements: aiVerdict.improvements || computed.improvements,

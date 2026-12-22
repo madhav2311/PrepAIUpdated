@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Users, Copy, Mic, MicOff, Send, PhoneOff, Loader2, LogIn, Plus, VolumeX, MessageSquare, X, ExternalLink, Trophy, Briefcase, MapPin, Flame } from 'lucide-react';
+import SessionGuard from '@/components/SessionGuard';
 
 // Live group discussion room with REAL friends:
 // create a room -> share the code -> everyone joins -> P2P voice mesh + chat.
@@ -339,6 +340,7 @@ export default function GDRoom() {
 
   return (
     <div className="min-h-screen aurora text-slate-100 p-6 md:p-8 relative">
+      <SessionGuard active={view === 'room'} onEndSession={leaveRoom} label="GD room" />
       <div className="relative z-10 flex items-center justify-between mb-6 pb-4 border-b border-slate-900 flex-wrap gap-3">
         <div className="flex items-center gap-4">
           <div>

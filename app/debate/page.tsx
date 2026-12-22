@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, Flame, Mic, MicOff, PhoneOff, Timer, Trophy, Loader2, Send, Volume2, VolumeX, Phone, MessageSquare } from 'lucide-react';
 import { speak, stopSpeaking, loadVoices, onTtsStatusChange, unlockSpeech } from '@/lib/speech';
 import LiveCallStage from '@/components/LiveCallStage';
+import SessionGuard from '@/components/SessionGuard';
 
 interface Turn {
   speaker: 'user' | 'opponent';
@@ -628,6 +629,7 @@ export default function DebatePage() {
     const latestOpponent = [...turns].reverse().find((t) => t.speaker === 'opponent')?.text || '';
     return (
       <div className="min-h-screen aurora text-slate-100 p-4 md:p-6 relative">
+        <SessionGuard active={step === 'live' && !ending} onEndSession={endDebate} label="debate" />
         <LiveCallStage
           partnerName={mode === 'friend' ? opponentName : 'Riya'}
           subtitle={`${topic.slice(0, 48)}${topic.length > 48 ? '…' : ''} · You: ${userSide}`}
@@ -659,6 +661,7 @@ export default function DebatePage() {
   // ---- Live text / hybrid mode ----
   return (
     <div className="min-h-screen aurora text-slate-100 p-6 md:p-8 relative">
+      <SessionGuard active={step === 'live' && !ending} onEndSession={endDebate} label="debate" />
       <div className="relative z-10 max-w-5xl mx-auto">
         {/* Call header */}
         <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-900 flex-wrap gap-3">

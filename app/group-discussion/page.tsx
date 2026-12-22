@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, Users, Send, Mic, MicOff, Hand, Volume2, VolumeX, ArrowRight, Phone, PhoneOff, MessageSquare, Loader2, ClipboardCheck, CheckCircle2, TrendingUp, Target, Signal } from 'lucide-react';
 import { speak, stopSpeaking, loadVoices, preloadKokoro, unlockSpeech } from '@/lib/speech';
 import LiveCallStage from '@/components/LiveCallStage';
+import SessionGuard from '@/components/SessionGuard';
 
 interface Turn {
   speaker: string;
@@ -426,6 +427,7 @@ export default function TurnBasedGDPage() {
     const latestAi = [...history].reverse().find((t) => t.speaker !== 'You');
     return (
       <div className="min-h-screen aurora text-slate-100 p-4 md:p-6 relative">
+        <SessionGuard active={step === 'live' && !ending} onEndSession={handleEndSession} label="discussion" />
         <LiveCallStage
           partnerName={latestAi?.speaker || activeSpeaker || 'GD Panel'}
           subtitle={`${topic.slice(0, 44)}${topic.length > 44 ? '…' : ''}${coachingTip ? ` · Tip: ${coachingTip.slice(0, 48)}` : ''}`}
@@ -465,6 +467,7 @@ export default function TurnBasedGDPage() {
 
   return (
     <div className="min-h-screen aurora text-slate-100 p-6 md:p-8 relative">
+      <SessionGuard active={step === 'live' && !ending} onEndSession={handleEndSession} label="discussion" />
       {/* Header */}
       <div className="relative z-10 flex items-center justify-between mb-6 pb-4 border-b border-slate-900 flex-wrap gap-3">
         <div className="flex items-center gap-4">

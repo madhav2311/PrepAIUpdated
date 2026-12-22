@@ -4,7 +4,12 @@ import { getSessionUser } from "@/lib/session";
 import { Room, makeCode, IRoom } from "@/models/Room";
 import { User } from "@/models/User";
 import { generateGeminiJson, SMART_MODELS } from "@/lib/gemini";
-import { computeMetricsFromUserText, pickScore } from "@/lib/metrics";
+import {
+  computeMetricsFromUserText,
+  pickScore,
+  STRICT_RUBRIC_PROMPT,
+  enforceStrictCeiling,
+} from "@/lib/metrics";
 
 function serialize(room: IRoom, meId: string) {
   return {
@@ -163,7 +168,9 @@ ${hostName} argued ${room.hostSide}. ${guestName} argued ${room.guestSide}.
 TRANSCRIPT:
 ${transcript}
 
-Judge on: argument quality, evidence, logical consistency, rebuttal handling, persuasiveness. Be honest. Return JSON only:
+Judge rigorously on argument quality, evidence, logical consistency, rebuttal handling, and persuasiveness.
+${STRICT_RUBRIC_PROMPT}
+Return JSON only:
 {
   "winner": "host" | "guest" | "tie",
   "hostScore": 0-100,
@@ -190,8 +197,8 @@ Judge on: argument quality, evidence, logical consistency, rebuttal handling, pe
       let verdict: any = aiVerdict
         ? {
             winner: aiVerdict.winner,
-            hostScore: pickScore(aiVerdict, ["hostScore", "host_score"], hostMetrics.overallScore),
-            guestScore: pickScore(aiVerdict, ["guestScore", "guest_score"], guestMetrics.overallScore),
+            hostScore: enforceStrictCeiling(pickScore(aiVerdict, ["hostScore", "host_score"], hostMetrics.overallScore), hostMetrics),
+            guestScore: enforceStrictCeiling(pickScore(aiVerdict, ["guestScore", "guest_score"], guestMetrics.overallScore), guestMetrics),
             summary: aiVerdict.summary || "Great live debate between you two!",
             hostStrengths: aiVerdict.hostStrengths || hostMetrics.strengths,
             guestStrengths: aiVerdict.guestStrengths || guestMetrics.strengths,

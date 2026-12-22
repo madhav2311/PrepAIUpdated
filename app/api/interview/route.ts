@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/session";
 import { generateGeminiJson, FAST_MODELS, SMART_MODELS } from "@/lib/gemini";
-import { computeMetricsFromUserText, pickScore } from "@/lib/metrics";
+import {
+  computeMetricsFromUserText,
+  pickScore,
+  STRICT_RUBRIC_PROMPT,
+  enforceStrictCeiling,
+} from "@/lib/metrics";
 
 const MAX_QUESTIONS = 7;
 
@@ -95,18 +100,15 @@ export async function POST(req: NextRequest) {
         )
         .join("\n");
 
-      const reportPrompt = `You are a cool, honest, encouraging coach wrapping up a ${isFriendly ? "friendly chat/practice session" : "mock interview"} with ${userName}.
+      const reportPrompt = `You are a tough, rigorous, zero-fluff senior evaluator wrapping up a ${isFriendly ? "friendly chat/practice session" : "mock interview"} with ${userName}.
 Target Role / JD: ${jdContext || role || "General / Open Role (adapt to candidate's actual background)"}
-Resume Summary: ${resumeContext || "Not provided — judge only based on the actual conversation"} ${skillBlock}${pastBlock}
+Resume Summary: ${resumeContext || "Not provided — judge only based on the actual conversation"}${skillBlock}${pastBlock}
 
 FULL TRANSCRIPT:
 ${transcript || "(No transcript recorded)"}
 
-Score based on what they ACTUALLY said — do NOT default to 65! Give realistic, varied scores reflecting their real effort:
-- If they only said a quick greeting or 1-2 short lines, score fairly low on technical (20-45) and moderate on communication (40-65).
-- If they communicated warmly and naturally across multiple turns, reward communication & confidence generously (70-92).
-- If they gave solid technical answers, examples, or trade-offs, reward technical (72-95).
-Speak directly to them ("you"), chill and genuinely helpful.
+${STRICT_RUBRIC_PROMPT}
+Speak directly to them ("you") — be honest, candid, and constructive (never sugarcoat weak/short answers).
 
 Return strictly JSON (no markdown fences):
 {
@@ -132,25 +134,37 @@ Return strictly JSON (no markdown fences):
 
       const report = data
         ? {
-          overallScore: pickScore(
-            data,
-            ["overallScore", "overall_score", "overall"],
-            computed.overallScore,
+          overallScore: enforceStrictCeiling(
+            pickScore(
+              data,
+              ["overallScore", "overall_score", "overall"],
+              computed.overallScore,
+            ),
+            computed,
           ),
-          technicalScore: pickScore(
-            data,
-            ["technicalScore", "technical_score", "technical"],
-            computed.technicalScore,
+          technicalScore: enforceStrictCeiling(
+            pickScore(
+              data,
+              ["technicalScore", "technical_score", "technical"],
+              computed.technicalScore,
+            ),
+            computed,
           ),
-          communicationScore: pickScore(
-            data,
-            ["communicationScore", "communication_score", "communication"],
-            computed.communicationScore,
+          communicationScore: enforceStrictCeiling(
+            pickScore(
+              data,
+              ["communicationScore", "communication_score", "communication"],
+              computed.communicationScore,
+            ),
+            computed,
           ),
-          confidenceScore: pickScore(
-            data,
-            ["confidenceScore", "confidence_score", "confidence"],
-            computed.confidenceScore,
+          confidenceScore: enforceStrictCeiling(
+            pickScore(
+              data,
+              ["confidenceScore", "confidence_score", "confidence"],
+              computed.confidenceScore,
+            ),
+            computed,
           ),
           summary: data.summary || computed.summary,
           progress:
